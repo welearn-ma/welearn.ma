@@ -23,7 +23,11 @@ export type PricingCardProps = {
   inclusions: readonly string[];
   primaryCta: Cta;
   secondaryCta?: Cta;
-  /** Offre principale : ruban « Recommandé », bordure et bouton pleins. */
+  /**
+   * Offre principale : ruban « Recommandé », carte sombre (fond
+   * tarif-professionnels, texte blanc) et bouton plein. Sinon carte claire
+   * (fond tarif-etudiants, texte sombre).
+   */
   featured?: boolean;
   /** Horloge du compte à rebours (ms). */
   now: number;
@@ -32,7 +36,71 @@ export type PricingCardProps = {
 const focusRing =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-wl-blue focus-visible:ring-offset-2";
 
-const ctaBase = `inline-flex h-11 w-full items-center justify-center gap-2 rounded-md px-4 text-sm font-semibold transition-colors ${focusRing}`;
+/** Sur la carte sombre : anneau blanc, décalage de la couleur du fond. */
+const focusRingOnDark =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B3A6E]";
+
+const ctaBase =
+  "inline-flex h-11 w-full items-center justify-center gap-2 rounded-md px-4 text-sm font-semibold transition-colors";
+
+/**
+ * Deux tons de carte. Fonds : images décoratives en CSS (aucun alt), en
+ * cover, calées en bas ; couleur de repli = ton dominant de chaque image
+ * (#0B3A6E / #E7F1FC). Les fonds ne changent pas la mise en page.
+ */
+type Tone = {
+  card: string;
+  /** Voile pour le contraste du texte (WCAG AA). */
+  overlay: string;
+  title: string;
+  muted: string;
+  price: string;
+  struck: string;
+  strong: string;
+  clock: string;
+  skeleton: string;
+  divider: string;
+  check: string;
+  primaryCta: string;
+  secondaryCta: string;
+  focus: string;
+};
+
+const DARK: Tone = {
+  card:
+    "border-2 border-wl-blue bg-[#0B3A6E] bg-[url(/images/tarifs/tarif-professionnels.webp)] bg-cover bg-bottom bg-no-repeat shadow-[0_24px_70px_-36px_rgba(13,61,110,0.65)]",
+  overlay: "bg-[linear-gradient(180deg,rgba(4,26,54,0.7)_0%,rgba(4,26,54,0.25)_36%,rgba(4,26,54,0.78)_58%,rgba(4,26,54,0.82)_100%)]",
+  title: "text-white",
+  muted: "text-white/90",
+  price: "text-white",
+  struck: "text-white/90",
+  strong: "text-white",
+  clock: "text-wl-highlight",
+  skeleton: "bg-white/20",
+  divider: "border-white/25",
+  check: "text-wl-highlight",
+  primaryCta: "bg-white text-wl-blue-dark hover:bg-wl-blue-tint",
+  secondaryCta: "text-white",
+  focus: focusRingOnDark,
+};
+
+const LIGHT: Tone = {
+  card:
+    "border border-wl-border bg-[#E7F1FC] bg-[url(/images/tarifs/tarif-etudiants.webp)] bg-cover bg-bottom bg-no-repeat shadow-[0_20px_60px_-40px_rgba(13,61,110,0.55)]",
+  overlay: "bg-white/35",
+  title: "text-wl-text",
+  muted: "text-wl-text-secondary",
+  price: "text-wl-blue",
+  struck: "text-wl-text-secondary",
+  strong: "text-wl-text",
+  clock: "text-wl-orange-dark",
+  skeleton: "bg-white/80",
+  divider: "border-wl-blue/15",
+  check: "text-wl-success",
+  primaryCta: "border border-wl-blue bg-white text-wl-blue hover:bg-wl-blue-tint",
+  secondaryCta: "text-wl-blue",
+  focus: focusRing,
+};
 
 function PromotionBadge({ label }: { label: string }) {
   return (
@@ -46,21 +114,23 @@ function PromotionBadge({ label }: { label: string }) {
  * Bloc prix à hauteur FIXE (chargement, prix normal, prix promo, indisponible) :
  * aucun décalage de mise en page quand la réponse de l'API arrive.
  */
-function PriceBlock({ price, now }: { price: PackPriceState; now: number }) {
+function PriceBlock({ price, now, tone }: { price: PackPriceState; now: number; tone: Tone }) {
   if (price.kind === "loading") {
     return (
-      <div className="mt-5 min-h-[9.25rem]" aria-busy="true">
+      <div className="mt-5 min-h-[11rem] lg:min-h-[9.25rem]" aria-busy="true">
         <span className="sr-only">Chargement du tarif…</span>
-        <div className="h-5 w-24 animate-pulse rounded bg-wl-gray-light" />
-        <div className="mt-2 h-10 w-44 animate-pulse rounded bg-wl-gray-light" />
+        <div className="flex h-7 items-center">
+          <div className={`h-5 w-24 animate-pulse rounded ${tone.skeleton}`} />
+        </div>
+        <div className={`mt-2 h-10 w-44 animate-pulse rounded ${tone.skeleton}`} />
       </div>
     );
   }
 
   if (price.kind === "unavailable") {
     return (
-      <div className="mt-5 flex min-h-[9.25rem] items-center">
-        <p className="text-sm text-wl-text-secondary">
+      <div className="mt-5 flex min-h-[11rem] lg:min-h-[9.25rem] items-center">
+        <p className={`text-sm ${tone.muted}`}>
           Le tarif n&apos;a pas pu être chargé. Il s&apos;affiche sur la page de paiement.
         </p>
       </div>
@@ -72,28 +142,32 @@ function PriceBlock({ price, now }: { price: PackPriceState; now: number }) {
   const countdown = promotion ? formatCountdown(promotion.ends_at, now) : null;
 
   return (
-    <div className="mt-5 min-h-[9.25rem]">
-      <p className="h-5 text-sm text-wl-text-secondary">
+    <div className="mt-5 min-h-[11rem] lg:min-h-[9.25rem]">
+      {/* Ligne réservée (h-7) : prix barré + badge en promotion, vide sinon. */}
+      <div className={`flex h-7 items-center gap-2 text-sm ${tone.struck}`}>
         {promotion ? (
           <>
-            <span className="sr-only">Prix normal : </span>
-            <s>{formatPackAmount(price.price.list)} TTC</s>
+            <p>
+              <span className="sr-only">Prix normal : </span>
+              <s>{formatPackAmount(price.price.list)} TTC</s>
+            </p>
+            <PromotionBadge label={formatPromotionBadge(promotion)} />
           </>
         ) : null}
-      </p>
+      </div>
       <p className="mt-2 flex h-10 items-baseline gap-1.5">
         {promotion ? <span className="sr-only">Prix {promotion.label} : </span> : null}
-        <span className="text-4xl font-bold tracking-tight text-wl-blue">
+        <span className={`text-4xl font-bold tracking-tight ${tone.price}`}>
           {formatPackAmount(promotion ? price.price.amount : price.price.list)}
         </span>
-        <span className="text-sm font-semibold text-wl-text-secondary">TTC</span>
+        <span className={`text-sm font-semibold ${tone.muted}`}>TTC</span>
       </p>
       {promotion ? (
-        <div className="mt-3 space-y-1 text-xs leading-5 text-wl-text-secondary">
+        <div className={`mt-3 space-y-1 text-xs leading-5 ${tone.muted}`}>
           {offerEnd ? <p>Offre valable jusqu&apos;au {offerEnd}</p> : null}
           {countdown ? (
-            <p className="flex items-center gap-1 font-medium text-wl-text">
-              <Clock className="h-3.5 w-3.5 shrink-0 text-wl-orange" aria-hidden="true" />
+            <p className={`flex items-center gap-1 font-medium ${tone.strong}`}>
+              <Clock className={`h-3.5 w-3.5 shrink-0 ${tone.clock}`} aria-hidden="true" />
               Se termine dans {countdown}
             </p>
           ) : null}
@@ -115,33 +189,29 @@ export function PricingCard({
   featured = false,
   now,
 }: PricingCardProps) {
-  const promotion = price.kind === "ready" ? displayedPromotion(price.price) : null;
   const PrimaryIcon = primaryCta.icon;
+  const tone = featured ? DARK : LIGHT;
 
   return (
     <article
       aria-labelledby={`${id}-title`}
-      className={`relative flex flex-col rounded-2xl bg-white p-6 sm:p-7 ${
-        featured
-          ? "border-2 border-wl-blue shadow-[0_24px_70px_-36px_rgba(13,61,110,0.65)]"
-          : "border border-wl-border shadow-[0_20px_60px_-40px_rgba(13,61,110,0.55)]"
-      }`}
+      className={`relative isolate flex flex-col rounded-2xl p-6 sm:p-7 ${tone.card}`}
     >
+      {/* Voile de contraste, sous le contenu (decoratif). */}
+      <div aria-hidden="true" className={`pointer-events-none absolute inset-0 -z-10 rounded-[inherit] ${tone.overlay}`} />
+
       {featured ? (
-        <p className="absolute -top-3.5 left-6 rounded-full bg-wl-blue px-3 py-1 text-xs font-semibold uppercase tracking-wide text-white">
+        <p className="absolute -top-3.5 left-6 rounded-full border border-wl-blue bg-white px-3 py-1 text-xs font-semibold uppercase tracking-wide text-wl-blue-dark shadow-sm">
           Recommandé
         </p>
       ) : null}
 
-      <div className="flex min-h-7 items-start justify-between gap-3">
-        <h3 id={`${id}-title`} className="text-xl font-bold text-wl-text">
-          {title}
-        </h3>
-        {promotion ? <PromotionBadge label={formatPromotionBadge(promotion)} /> : null}
-      </div>
-      <p className="mt-2 min-h-10 text-sm leading-5 text-wl-text-secondary">{audience}</p>
+      <h3 id={`${id}-title`} className={`min-h-7 text-xl font-bold ${tone.title}`}>
+        {title}
+      </h3>
+      <p className={`mt-2 min-h-10 text-sm leading-5 ${tone.muted}`}>{audience}</p>
 
-      <PriceBlock price={price} now={now} />
+      <PriceBlock price={price} now={now} tone={tone} />
 
       {note ? (
         <p className="mb-4 rounded-lg bg-wl-blue-tint px-3 py-2 text-xs leading-5 text-wl-text">
@@ -152,11 +222,7 @@ export function PricingCard({
       <div className="space-y-3">
         <Link
           href={primaryCta.href}
-          className={`${ctaBase} ${
-            featured
-              ? "bg-wl-blue text-white hover:bg-wl-blue-dark"
-              : "border border-wl-blue bg-white text-wl-blue hover:bg-wl-blue-tint"
-          }`}
+          className={`${ctaBase} ${tone.primaryCta} ${tone.focus}`}
         >
           {PrimaryIcon ? <PrimaryIcon className="h-4 w-4" aria-hidden="true" /> : null}
           {primaryCta.label}
@@ -164,19 +230,19 @@ export function PricingCard({
         {secondaryCta ? (
           <Link
             href={secondaryCta.href}
-            className={`block rounded text-center text-sm font-medium text-wl-blue underline underline-offset-2 hover:no-underline ${focusRing}`}
+            className={`block rounded text-center text-sm font-medium underline underline-offset-2 hover:no-underline ${tone.secondaryCta} ${tone.focus}`}
           >
             {secondaryCta.label}
           </Link>
         ) : null}
       </div>
 
-      <div className="mt-6 border-t border-wl-border pt-5">
-        <p className="text-sm font-semibold text-wl-text">Inclus</p>
+      <div className={`mt-6 border-t pt-5 ${tone.divider}`}>
+        <p className={`text-sm font-semibold ${tone.strong}`}>Inclus</p>
         <ul className="mt-3 space-y-2.5">
           {inclusions.map((item) => (
-            <li key={item} className="flex gap-2.5 text-sm leading-5 text-wl-text">
-              <Check className="mt-0.5 h-4 w-4 shrink-0 text-wl-success" aria-hidden="true" />
+            <li key={item} className={`flex gap-2.5 text-sm leading-5 ${tone.strong}`}>
+              <Check className={`mt-0.5 h-4 w-4 shrink-0 ${tone.check}`} aria-hidden="true" />
               {item}
             </li>
           ))}
