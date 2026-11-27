@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CalendarDays, ChevronLeft, ChevronDown } from "lucide-react";
-import { PageHero } from "@/components/page-hero";
 import { PaymentSecurityLogos } from "@/components/payment-security-logos";
 import { paymentLive } from "@/config/site";
 import { getFormationBySlug } from "@/data/formations";
@@ -114,25 +113,32 @@ export default async function FormationTarifsPage({ params }: PageProps) {
 
   return (
     <>
-      <PageHero size="sm" eyebrow="Tarifs" title={formation.title} description={formation.subtitle} />
-
-      <section className="bg-wl-gray-light py-12 lg:py-16" aria-labelledby="formules-title">
+      <section className="bg-wl-gray-light pb-12 pt-8 lg:pb-16 lg:pt-10" aria-labelledby="formules-title">
         <div className="mx-auto max-w-5xl px-4 sm:px-6">
-          <div className="mb-10 flex flex-wrap items-center justify-between gap-3 text-sm">
-            <Link
-              href={`/formations/${encodeURIComponent(slug)}/`}
-              className={`inline-flex items-center gap-1 font-medium ${linkClass}`}
-            >
-              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-              Retour à la formation
-            </Link>
+          <Link
+            href={`/formations/${encodeURIComponent(slug)}/`}
+            className={`inline-flex items-center gap-1 text-sm font-medium ${linkClass}`}
+          >
+            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+            Retour à la formation
+          </Link>
+
+          {/* En-tête court (pas de hero) : nom, proposition de valeur, session. */}
+          <header className="mb-12 mt-6 text-center">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-wl-blue">Tarifs</p>
+            <h1 className="mt-2 text-balance text-3xl font-bold tracking-tight text-wl-text md:text-4xl">
+              {formation.title}
+            </h1>
+            <p className="mx-auto mt-3 max-w-2xl text-base leading-relaxed text-wl-text-secondary">
+              {formation.subtitle}
+            </p>
             {formation.session ? (
-              <p className="inline-flex items-center gap-2 text-wl-text-secondary">
+              <p className="mt-3 inline-flex items-center gap-2 text-sm text-wl-text-secondary">
                 <CalendarDays className="h-4 w-4 text-wl-blue" aria-hidden="true" />
                 Session : {formation.session}
               </p>
             ) : null}
-          </div>
+          </header>
 
           <h2 id="formules-title" className="sr-only">
             Formules et tarifs
