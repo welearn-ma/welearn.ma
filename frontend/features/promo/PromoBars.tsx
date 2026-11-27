@@ -14,10 +14,10 @@ import {
   type BimPromoState,
 } from "@/lib/payments/bim-promo";
 import { formatPackAmount, tarifsPath } from "@/lib/payments/tarifs";
+import { PROMO_COLORS } from "./colors";
+import { SatinBow } from "./SatinBow";
 
-const BLACK = "#111111";
-const GOLD = "#C9A24A";
-const GOLD_TEXT = "#E8CB78";
+const { black: BLACK, gold: GOLD, goldText: GOLD_TEXT } = PROMO_COLORS;
 
 const TARIFS_PATH = tarifsPath(BIM_FOUNDATIONS_PACKS.pageSlug);
 
@@ -96,7 +96,6 @@ export function PromoAnnouncementBar() {
   // Fermeture mémorisée pour la session et pour CETTE promotion (date de fin).
   const key = promo.kind === "active" ? `${DISMISS_PREFIX}${promo.promotion.ends_at}` : null;
   const [dismissedKey, setDismissedKey] = useState<string | null>(null);
-
   if (!paymentLive || !key || !announcementBarAllowed(pathname)) return null;
   // Lecture synchrone (client uniquement : la promotion n'est jamais active
   // au rendu statique) : pas de clignotement d'un bandeau déjà fermé.
@@ -134,15 +133,9 @@ export function StickyPromoCtaView({ promo, visible }: { promo: BimPromoState; v
         style={{ backgroundColor: BLACK, borderColor: GOLD }}
       >
         <div className="mx-auto flex max-w-md items-center justify-between gap-3">
-          <div className="relative min-w-0 pl-8">
+          <div className="relative min-w-0 pl-10">
             <span aria-hidden="true" className="absolute left-0 top-1/2 -translate-y-1/2">
-              <svg width="28" height="24" viewBox="-14 -12 28 24" className="wl-gift-shadow block overflow-visible">
-                <g transform="scale(0.6)">
-                  <path d="M0 0 C-5 -11 -19 -14 -18.5 -3 C-18 5 -7 5.5 0 0 Z" fill={BLACK} stroke={GOLD} strokeWidth="1.6" />
-                  <path d="M0 0 C5 -11 19 -14 18.5 -3 C18 5 7 5.5 0 0 Z" fill={BLACK} stroke={GOLD} strokeWidth="1.6" />
-                  <rect x="-4.2" y="-4" width="8.4" height="8" rx="2.4" fill={GOLD} />
-                </g>
-              </svg>
+              <SatinBow width={32} />
             </span>
             <span className="sr-only">{promotionScreenReaderText(promo.promotion)}. </span>
             <p className="text-xs leading-4 text-white/80">

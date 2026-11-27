@@ -140,7 +140,7 @@ describe("placement 3: tarifs page (lg on both cards + red top banner)", () => {
 
   it("red banner when active, with the real end date", () => {
     const markup = html(<TarifsPromoBannerView promo={ACTIVE} now={DURING} />);
-    expect(markup).toContain("bg-[#B91C1C]");
+    expect(markup).toContain("background-color:#B91C1C");
     expect(text(markup)).toContain(`Black Friday : −25${NNBSP}% sur la certification BIM Foundations – Professional`);
     expect(text(markup)).toContain("jusqu'au lundi 30 novembre 2026 à 23h59");
   });

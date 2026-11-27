@@ -234,32 +234,53 @@
   }
 }
 
-/* ── Visuel « paquet cadeau » Black Friday (features/promo/GiftWrap.tsx) ── */
+/* ── Visuel « paquet cadeau » de promotion (features/promo/GiftWrap.tsx, SatinBow.tsx) ── */
 .wl-gift-shadow {
   filter: drop-shadow(0 2px 2.5px rgb(0 0 0 / 0.35));
+}
+/* Nœud en satin : ombre portée douce, posé sur le ruban et la carte. */
+.wl-bow-shadow {
+  filter: drop-shadow(0 2px 2.5px rgb(0 0 0 / 0.38)) drop-shadow(0 6px 8px rgb(0 0 0 / 0.18));
 }
 /* Reflet doré : invisible sans animation (mouvement réduit). */
 .wl-gift-shimmer {
   opacity: 0;
 }
-@keyframes wl-gift-pop {
-  0% { transform: scale(0.3); opacity: 0; }
-  70% { transform: scale(1.12); opacity: 1; }
-  100% { transform: scale(1); opacity: 1; }
+@keyframes wl-bow-pop {
+  from { transform: scale(0.8); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+@keyframes wl-bow-sway-l {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(3deg); }
+}
+@keyframes wl-bow-sway-r {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-3deg); }
 }
 @keyframes wl-gift-shimmer {
-  from { stroke-dashoffset: 0; }
-  to { stroke-dashoffset: -276; }
+  0% { stroke-dashoffset: 0; opacity: 0.85; }
+  85% { opacity: 0.85; }
+  100% { stroke-dashoffset: -276; opacity: 0; }
 }
+/* Animations courtes (moins de 5 s au total, puis immobiles : WCAG 2.2.2). */
 @media (prefers-reduced-motion: no-preference) {
-  .wl-gift-bow {
+  .wl-bow-pop {
+    animation: wl-bow-pop 400ms cubic-bezier(0.34, 1.3, 0.64, 1) both;
+  }
+  .wl-bow-tail {
     transform-box: fill-box;
-    transform-origin: center;
-    animation: wl-gift-pop 400ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+  .wl-bow-tail-l {
+    transform-origin: 100% 0;
+    animation: wl-bow-sway-l 1.6s ease-in-out 450ms 2;
+  }
+  .wl-bow-tail-r {
+    transform-origin: 0 0;
+    animation: wl-bow-sway-r 1.6s ease-in-out 450ms 2;
   }
   .wl-gift-shimmer {
-    opacity: 0.85;
-    animation: wl-gift-shimmer 5s linear 600ms infinite;
+    animation: wl-gift-shimmer 2.6s linear 600ms 1 both;
   }
 }
 

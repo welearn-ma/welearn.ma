@@ -11,6 +11,7 @@ import {
 import { formatOfferEnd } from "@/lib/payments/format";
 import { formatCountdown } from "@/lib/payments/tarifs";
 import { useNow } from "@/features/payments/useBimPackPrices";
+import { PROMO_COLORS } from "./colors";
 import { GiftWrap } from "./GiftWrap";
 
 /*
@@ -100,7 +101,8 @@ export function TarifsPromoBannerView({ promo, now }: { promo: BimPromoState; no
         <div
           role="region"
           aria-label={`Promotion ${active.promotion.label}`}
-          className="flex min-h-20 items-center justify-center bg-[#B91C1C] px-4 py-2 text-center text-white sm:min-h-14"
+          className="flex min-h-20 items-center justify-center px-4 py-2 text-center text-white sm:min-h-14"
+          style={{ backgroundColor: PROMO_COLORS.red }}
         >
           <p className="text-sm leading-5 sm:text-base">
             <strong className="font-bold">
