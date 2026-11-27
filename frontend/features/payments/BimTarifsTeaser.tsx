@@ -5,7 +5,7 @@ import { ArrowRight } from "lucide-react";
 import { BIM_FOUNDATIONS_PACKS } from "@/data/payment";
 import { formatOfferEnd, formatPromotionBadge } from "@/lib/payments/format";
 import { displayedPromotion, tarifsPath } from "@/lib/payments/tarifs";
-import { useBimPackPrices, type PackPriceState } from "./useBimPackPrices";
+import { useBimPackPrices, type BimPackPrices, type PackPriceState } from "./useBimPackPrices";
 
 function runningPromotion(state: PackPriceState) {
   return state.kind === "ready" ? displayedPromotion(state.price) : null;
@@ -19,8 +19,12 @@ function runningPromotion(state: PackPriceState) {
  * est lue à l'exécution, sa ligne a une hauteur réservée (pas de décalage).
  */
 export function BimTarifsTeaser() {
+  return <BimTarifsTeaserView prices={useBimPackPrices()} />;
+}
+
+/** Vue pure (testée) : promotion lue dans les prix des deux packs. */
+export function BimTarifsTeaserView({ prices }: { prices: BimPackPrices }) {
   const { pro, student, pageSlug } = BIM_FOUNDATIONS_PACKS;
-  const prices = useBimPackPrices();
   const promotion = runningPromotion(prices.pro) ?? runningPromotion(prices.student);
   const offerEnd = promotion ? formatOfferEnd(promotion.ends_at) : null;
 

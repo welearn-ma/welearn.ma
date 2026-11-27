@@ -1,5 +1,6 @@
 import { casablancaParts } from "@/lib/casablanca-time";
 import type { PublicPromotion } from "@/lib/api/payments";
+import type { LiveEntry } from "@/lib/payments/live-price-store";
 import { formatOfferEnd } from "@/lib/payments/format";
 import { displayedPromotion, type PackPrice } from "@/lib/payments/tarifs";
 
@@ -10,11 +11,8 @@ import { displayedPromotion, type PackPrice } from "@/lib/payments/tarifs";
  * de fin viennent TOUJOURS des données de l'API, jamais du code.
  */
 
-export type PackPriceState =
-  | { kind: "loading" }
-  | { kind: "ready"; price: PackPrice }
-  /** API injoignable ou produit inactif : aucun montant affiché. */
-  | { kind: "unavailable" };
+/** Chargement, prix lu, ou indisponible (API injoignable, produit inactif : aucun montant affiché). */
+export type PackPriceState = LiveEntry<PackPrice>;
 
 export type BimPackPrices = { pro: PackPriceState; student: PackPriceState };
 

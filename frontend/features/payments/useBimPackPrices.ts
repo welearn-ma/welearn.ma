@@ -3,120 +3,89 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { BIM_FOUNDATIONS_PACKS } from "@/data/payment";
 import { fetchProduct, getPaymentsApiBaseUrl } from "@/lib/api/payments";
+import { bimPromoState, type BimPackPrices, type BimPromoState } from "@/lib/payments/bim-promo";
 import {
-  bimPromoState,
-  type BimPackPrices,
-  type BimPromoState,
-  type PackPriceState,
-} from "@/lib/payments/bim-promo";
-import { toPackPrice } from "@/lib/payments/tarifs";
+  createLivePriceStore,
+  type FetchResult,
+  type LiveClock,
+  type LivePriceStore,
+} from "@/lib/payments/live-price-store";
+import { promoNow } from "@/lib/payments/promo-clock";
+import { expirePackPrice, promotionEndMs } from "@/lib/payments/promo-expiry";
+import { toPackPrice, type PackPrice } from "@/lib/payments/tarifs";
 
 export type { BimPackPrices, PackPriceState } from "@/lib/payments/bim-promo";
 
 /** Au-delà, setTimeout se déclencherait immédiatement (2^31 − 1 ms). */
 const MAX_TIMER_MS = 2_147_483_647;
-/** Relecture si les prix ont plus de 5 min quand un composant s'abonne. */
-const MAX_AGE_MS = 5 * 60 * 1000;
 
-const LOADING: BimPackPrices = { pro: { kind: "loading" }, student: { kind: "loading" } };
+/** Horloge et minuteries du navigateur pour les magasins de prix. */
+export const browserLiveClock: LiveClock = {
+  now: promoNow,
+  wall: () => Date.now(),
+  setTimer: (callback, ms) => window.setTimeout(callback, Math.min(ms, MAX_TIMER_MS)),
+  clearTimer: (handle) => window.clearTimeout(handle as number),
+  isHidden: () => document.visibilityState === "hidden",
+  watchVisibility: (onVisible) => {
+    const listener = () => {
+      if (document.visibilityState === "visible") onVisible();
+    };
+    document.addEventListener("visibilitychange", listener);
+    return () => document.removeEventListener("visibilitychange", listener);
+  },
+};
+
+/** Lecture d'un produit pour un magasin de prix (404 : indisponible). */
+export async function fetchLiveProduct<T>(
+  slug: string,
+  map: (product: NonNullable<Awaited<ReturnType<typeof fetchProduct>>>) => T,
+): Promise<FetchResult<T>> {
+  const baseUrl = getPaymentsApiBaseUrl();
+  if (!baseUrl) return { kind: "missing" };
+  try {
+    const product = await fetchProduct(baseUrl, slug);
+    return product ? { kind: "ready", price: map(product) } : { kind: "missing" };
+  } catch {
+    return { kind: "error" };
+  }
+}
 
 /*
  * Magasin partagé (un seul couple de requêtes par chargement de page, quel
  * que soit le nombre de visuels affichés) : GET /api/payments/products/:slug
  * pour les deux packs, heure du serveur, promotion comprise. Rien n'est figé
- * dans le site statique. À la fin de la promotion, les prix sont relus.
+ * dans le site statique. À la fin de la promotion, tout repasse au prix
+ * normal sur place (voir lib/payments/live-price-store.ts).
  */
-let snapshot: BimPackPrices = LOADING;
-let loadedAt = 0;
-let inFlight = false;
-let refreshTimer: number | undefined;
-const listeners = new Set<() => void>();
-
-async function loadPrice(baseUrl: string | null, slug: string): Promise<PackPriceState> {
-  if (!baseUrl) return { kind: "unavailable" };
-  try {
-    const product = await fetchProduct(baseUrl, slug);
-    return product ? { kind: "ready", price: toPackPrice(product) } : { kind: "unavailable" };
-  } catch {
-    return { kind: "unavailable" };
-  }
-}
-
-function promotionEnd(state: PackPriceState): string | null {
-  return state.kind === "ready" ? (state.price.promotion?.ends_at ?? null) : null;
-}
-
-function scheduleRefresh(): void {
-  window.clearTimeout(refreshTimer);
-  const endsAt = promotionEnd(snapshot.pro) ?? promotionEnd(snapshot.student);
-  if (!endsAt) return;
-  const delay = new Date(endsAt).getTime() - Date.now() + 1000;
-  if (!(delay <= MAX_TIMER_MS)) return;
-  refreshTimer = window.setTimeout(load, Math.max(delay, 0));
-}
-
-function load(): void {
-  if (inFlight) return;
-  inFlight = true;
-  const { pro, student } = BIM_FOUNDATIONS_PACKS;
-  const baseUrl = getPaymentsApiBaseUrl();
-  void Promise.all([loadPrice(baseUrl, pro.slug), loadPrice(baseUrl, student.slug)]).then(
-    ([proPrice, studentPrice]) => {
-      inFlight = false;
-      loadedAt = Date.now();
-      snapshot = { pro: proPrice, student: studentPrice };
-      scheduleRefresh();
-      listeners.forEach((listener) => listener());
-    },
-  );
-}
-
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  if (Date.now() - loadedAt > MAX_AGE_MS) load();
-  return () => {
-    listeners.delete(listener);
-  };
-}
+const bimStore: LivePriceStore<"pro" | "student", PackPrice> = createLivePriceStore({
+  keys: ["pro", "student"] as const,
+  fetchOne: (key) => fetchLiveProduct(BIM_FOUNDATIONS_PACKS[key].slug, toPackPrice),
+  expire: expirePackPrice,
+  promotionEnd: (price) => promotionEndMs(price.promotion),
+  clock: browserLiveClock,
+});
 
 /** Prix des deux packs BIM Foundations (chargement : { kind: "loading" }). */
 export function useBimPackPrices(): BimPackPrices {
-  return useSyncExternalStore(
-    subscribe,
-    () => snapshot,
-    () => LOADING,
-  );
+  return useSyncExternalStore(bimStore.subscribe, bimStore.getSnapshot, bimStore.getServerSnapshot);
 }
 
 /**
  * Promotion BIM Foundations en cours (pourcentage, fin, pack le moins cher),
- * ou "none" / "loading". Bascule en "none" à l'instant exact de la fin, même
- * avant la relecture de l'API.
+ * ou "none" / "loading". Repasse à "none" à l'instant exact de la fin (le
+ * magasin retire la promotion à ends_at), même avant la relecture de l'API.
  */
 export function useBimPromotion(): BimPromoState {
-  const prices = useBimPackPrices();
-  const [now, setNow] = useState(() => Date.now());
-  const state = bimPromoState(prices, now);
-  const endsAt = state.kind === "active" ? state.promotion.ends_at : null;
-
-  useEffect(() => {
-    if (!endsAt) return;
-    const delay = new Date(endsAt).getTime() - Date.now();
-    if (!(delay <= MAX_TIMER_MS)) return;
-    const timer = window.setTimeout(() => setNow(Date.now()), Math.max(delay, 0) + 50);
-    return () => window.clearTimeout(timer);
-  }, [endsAt]);
-
-  return state;
+  return bimPromoState(useBimPackPrices(), promoNow());
 }
 
-/** Horloge pour le compte à rebours (toutes les 30 s, seulement si `active`). */
+/** Horloge pour les comptes à rebours (toutes les 30 s, seulement si `active`). */
 export function useNow(active: boolean): number {
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(() => promoNow());
   useEffect(() => {
     if (!active) return;
-    setNow(Date.now());
-    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    setNow(promoNow());
+    const timer = window.setInterval(() => setNow(promoNow()), 30_000);
     return () => window.clearInterval(timer);
   }, [active]);
   return now;
