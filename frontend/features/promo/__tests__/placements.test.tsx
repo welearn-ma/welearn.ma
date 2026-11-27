@@ -117,11 +117,11 @@ describe("placement 2: formation hero (sm bow on the button + note)", () => {
     expect(text(markup)).toContain(`Black Friday : −25${NNBSP}% jusqu'au lundi 30/11 à 23h59`);
   });
 
-  it.each(HIDDEN)("%s → no bow, no note text, but the note line keeps its height", (_label, promo) => {
+  it.each(HIDDEN)("%s → no bow, no note text, and no space left (note is out of the flow)", (_label, promo) => {
     const markup = hero(promo);
     expect(markup).not.toContain("data-gift-wrap");
     expect(text(markup)).not.toContain("Black Friday");
-    expect(markup).toContain("min-h-8");
+    expect(markup).toContain('<div class="relative h-0"></div>');
   });
 });
 
@@ -145,10 +145,10 @@ describe("placement 3: tarifs page (lg on both cards + red top banner)", () => {
     expect(text(markup)).toContain("jusqu'au lundi 30 novembre 2026 à 23h59");
   });
 
-  it.each(HIDDEN)("%s → no red banner, reserved slot only (no layout shift)", (_label, promo) => {
+  it.each(HIDDEN)("%s → no red banner; empty slot, sized only by the promo hint (promo-hint.ts)", (_label, promo) => {
     const markup = html(<TarifsPromoBannerView promo={promo} now={DURING} />);
     expect(markup).not.toContain("B91C1C");
-    expect(markup).toBe('<div class="min-h-20 bg-wl-gray-light sm:min-h-14"></div>');
+    expect(markup).toBe('<div class="wl-promo-banner-slot bg-wl-gray-light"></div>');
   });
 });
 

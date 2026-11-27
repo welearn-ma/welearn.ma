@@ -15,6 +15,7 @@ import {
 } from "@/lib/payments/bim-promo";
 import { formatPackAmount, tarifsPath } from "@/lib/payments/tarifs";
 import { PROMO_COLORS } from "./colors";
+import { writePromoHint } from "./promo-hint";
 import { SatinBow } from "./SatinBow";
 
 const { black: BLACK, gold: GOLD, goldText: GOLD_TEXT } = PROMO_COLORS;
@@ -81,6 +82,7 @@ export function PromoAnnouncementBarView({
 }
 
 const DISMISS_PREFIX = "wl-bf-announcement-dismissed:";
+const NO_PROMOTION: BimPromoState = { kind: "none" };
 
 function readDismissed(key: string): boolean {
   try {
@@ -96,6 +98,10 @@ export function PromoAnnouncementBar() {
   // Fermeture mémorisée pour la session et pour CETTE promotion (date de fin).
   const key = promo.kind === "active" ? `${DISMISS_PREFIX}${promo.promotion.ends_at}` : null;
   const [dismissedKey, setDismissedKey] = useState<string | null>(null);
+  // Indice pour la page tarifs (place du bandeau réservée avant affichage).
+  const visible = paymentLive ? promo : NO_PROMOTION;
+  useEffect(() => writePromoHint(visible), [visible]);
+
   if (!paymentLive || !key || !announcementBarAllowed(pathname)) return null;
   // Lecture synchrone (client uniquement : la promotion n'est jamais active
   // au rendu statique) : pas de clignotement d'un bandeau déjà fermé.

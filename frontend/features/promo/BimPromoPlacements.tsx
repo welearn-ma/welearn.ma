@@ -70,13 +70,16 @@ export function heroPromoNoteText(promo: Extract<BimPromoState, { kind: "active"
 }
 
 export function HeroPromoNoteView({ promo }: { promo: BimPromoState }) {
-  // Hauteur réservée en permanence (min-h-8) : pas de décalage à l'arrivée des données.
+  // Hors du flux (dans la marge basse du hero, py-32) : rien ne bouge à
+  // l'arrivée des données, et aucun espace ne reste sans promotion.
   return (
-    <div className="mt-4 flex min-h-8 items-center justify-center">
+    <div className="relative h-0">
       {promo.kind === "active" ? (
-        <p className="rounded-full bg-black/80 px-3.5 py-1 text-sm font-medium text-white">
-          {heroPromoNoteText(promo)}
-        </p>
+        <div className="absolute inset-x-0 top-4 flex justify-center">
+          <p className="rounded-full bg-black/80 px-3.5 py-1 text-sm font-medium text-white">
+            {heroPromoNoteText(promo)}
+          </p>
+        </div>
       ) : null}
     </div>
   );
@@ -94,9 +97,10 @@ export function TarifsPromoBannerView({ promo, now }: { promo: BimPromoState; no
   const active = promo.kind === "active" ? promo : null;
   const end = active ? formatOfferEnd(active.promotion.ends_at) : null;
   const countdown = active ? formatCountdown(active.promotion.ends_at, now) : null;
-  // Emplacement réservé (même hauteur avec ou sans promotion) : aucun décalage.
+  // Place réservée avant affichage seulement si ce navigateur a vu une
+  // promotion pas encore terminée (promo-hint.ts) ; sinon aucun espace.
   return (
-    <div className="min-h-20 bg-wl-gray-light sm:min-h-14">
+    <div className="wl-promo-banner-slot bg-wl-gray-light">
       {active ? (
         <div
           role="region"

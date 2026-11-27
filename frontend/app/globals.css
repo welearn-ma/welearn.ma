@@ -284,6 +284,17 @@
   }
 }
 
+/* Bandeau rouge de la page tarifs : place réservée seulement si une promotion
+   en cours a déjà été vue par ce navigateur (features/promo/promo-hint.ts). */
+html[data-promo-hint] .wl-promo-banner-slot {
+  min-height: 5rem;
+}
+@media (min-width: 40rem) {
+  html[data-promo-hint] .wl-promo-banner-slot {
+    min-height: 3.5rem;
+  }
+}
+
 /* Bandeau d'annonce Black Friday : déroulé doux (aucun si mouvement réduit). */
 @keyframes wl-bar-in {
   from { max-height: 0; }
