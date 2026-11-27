@@ -3,6 +3,8 @@ import { ArrowRight, Building2, Clock3, GraduationCap } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { certifiantesFormations } from "../../../data/formations-catalogue";
+import { BIM_FOUNDATIONS_PACKS } from "@/data/payment";
+import { BimPromoCorner } from "@/features/promo/BimPromoPlacements";
 import {
   badgeClasses,
   domainStripeClasses,
@@ -18,16 +20,20 @@ export function FormationCatalogueCard({
   formation: Formation;
 }) {
   const FormatIcon = getFormatIcon(formation.format);
+  // Carte BIM Foundations : coin Black Friday pendant la promotion ; coin
+  // haut-droit toujours dégagé (pas de décalage à l'arrivée du ruban).
+  const isBim = formation.slug === BIM_FOUNDATIONS_PACKS.pageSlug;
 
   return (
     <Link href={formation.href} className="block h-full">
-      <article className="flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-white shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md">
+      <article className="relative flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-white shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md">
+        {isBim ? <BimPromoCorner /> : null}
         <div
           className={`h-1.5 w-full ${domainStripeClasses[formation.domain]}`}
         />
 
         <div className="flex h-full flex-col p-6">
-          <div className="mb-4 flex items-center justify-between gap-3">
+          <div className={`mb-4 flex items-center justify-between gap-3 ${isBim ? "pr-16" : ""}`}>
             <Badge variant="outline" className={badgeClasses[formation.badge]}>
               {formation.badge}
             </Badge>

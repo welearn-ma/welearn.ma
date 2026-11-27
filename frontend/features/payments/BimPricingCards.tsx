@@ -10,6 +10,8 @@ import {
 } from "@/data/payment";
 import { formatOfferEnd, formatPromotionBadge } from "@/lib/payments/format";
 import { displayedPromotion, formatCountdown, formatPackAmount } from "@/lib/payments/tarifs";
+import { formatPromotionPercent } from "@/lib/payments/bim-promo";
+import { GiftWrap } from "@/features/promo/GiftWrap";
 import { useBimPackPrices, useNow, type PackPriceState } from "./useBimPackPrices";
 
 type Cta = { href: string; label: string; icon?: LucideIcon };
@@ -191,6 +193,10 @@ export function PricingCard({
 }: PricingCardProps) {
   const PrimaryIcon = primaryCta.icon;
   const tone = featured ? DARK : LIGHT;
+  // Paquet cadeau Black Friday : seulement si la promotion baisse le prix et
+  // n'est pas terminée (la carte affiche déjà le texte : badge, fin, compte à rebours).
+  const promotion = price.kind === "ready" ? displayedPromotion(price.price) : null;
+  const wrapped = promotion !== null && new Date(promotion.ends_at).getTime() > now;
 
   return (
     <article
@@ -206,10 +212,21 @@ export function PricingCard({
         </p>
       ) : null}
 
-      <h3 id={`${id}-title`} className={`min-h-7 text-xl font-bold ${tone.title}`}>
+      {wrapped && promotion ? (
+        <GiftWrap
+          size="lg"
+          emphasis={featured}
+          radius={featured ? 14 : 15}
+          percentLabel={formatPromotionPercent(promotion)}
+          promotionLabel={promotion.label}
+        />
+      ) : null}
+
+      {/* Marge droite permanente : le coin du paquet cadeau ne recouvre jamais le texte. */}
+      <h3 id={`${id}-title`} className={`min-h-7 pr-24 text-xl font-bold ${tone.title}`}>
         {title}
       </h3>
-      <p className={`mt-2 min-h-10 text-sm leading-5 ${tone.muted}`}>{audience}</p>
+      <p className={`mt-2 min-h-10 pr-20 text-sm leading-5 ${tone.muted}`}>{audience}</p>
 
       <PriceBlock price={price} now={now} tone={tone} />
 

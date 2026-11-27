@@ -8,6 +8,7 @@ import { getFormationBySlug } from "@/data/formations";
 import { legalEntity } from "@/data/legal";
 import { BIM_FOUNDATIONS_PACKS } from "@/data/payment";
 import { BimPricingCards } from "@/features/payments/BimPricingCards";
+import { TarifsPromoBanner } from "@/features/promo/BimPromoPlacements";
 import { hasTarifsPage, registrationFormPath, tarifsPath } from "@/lib/payments/tarifs";
 
 /**
@@ -113,6 +114,9 @@ export default async function FormationTarifsPage({ params }: PageProps) {
 
   return (
     <>
+      {/* Bandeau rouge Black Friday (emplacement réservé, vide hors promotion). */}
+      <TarifsPromoBanner />
+
       <section className="bg-wl-gray-light pb-12 pt-8 lg:pb-16 lg:pt-10" aria-labelledby="formules-title">
         <div className="mx-auto max-w-5xl px-4 sm:px-6">
           <Link
