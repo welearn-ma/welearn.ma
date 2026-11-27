@@ -233,3 +233,43 @@
     @apply border border-wl-border px-3 py-2 text-left;
   }
 }
+
+/* ── Visuel « paquet cadeau » Black Friday (features/promo/GiftWrap.tsx) ── */
+.wl-gift-shadow {
+  filter: drop-shadow(0 2px 2.5px rgb(0 0 0 / 0.35));
+}
+/* Reflet doré : invisible sans animation (mouvement réduit). */
+.wl-gift-shimmer {
+  opacity: 0;
+}
+@keyframes wl-gift-pop {
+  0% { transform: scale(0.3); opacity: 0; }
+  70% { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes wl-gift-shimmer {
+  from { stroke-dashoffset: 0; }
+  to { stroke-dashoffset: -276; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wl-gift-bow {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: wl-gift-pop 400ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+  .wl-gift-shimmer {
+    opacity: 0.85;
+    animation: wl-gift-shimmer 5s linear 600ms infinite;
+  }
+}
+
+/* Bandeau d'annonce Black Friday : déroulé doux (aucun si mouvement réduit). */
+@keyframes wl-bar-in {
+  from { max-height: 0; }
+  to { max-height: 6rem; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wl-bar-in {
+    animation: wl-bar-in 300ms ease-out both;
+  }
+}
