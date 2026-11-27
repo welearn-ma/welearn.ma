@@ -14,8 +14,8 @@ import {
 import { RegistrationForm } from "@/features/formations/RegistrationForm";
 import { getFormationBySlug, getAllFormationSlugs } from "@/data/formations";
 import { paymentLive } from "@/config/site";
-import { BIM_FOUNDATIONS_PACKS } from "@/data/payment";
-import { BimPricingBlock } from "@/features/payments/BimPricingBlock";
+import { BimTarifsTeaser } from "@/features/payments/BimTarifsTeaser";
+import { hasTarifsPage, heroPrimaryHref } from "@/lib/payments/tarifs";
 
 type PageProps = {
   params: Promise<{ slug: string }>;
@@ -62,6 +62,7 @@ export default async function FormationDetailPage({ params }: PageProps) {
         infoBanner={formation.infoBanner}
         heroImage={formation.heroImage}
         ctaPrimary={formation.ctaPrimary}
+        ctaPrimaryHref={heroPrimaryHref(formation.slug, paymentLive)}
         ctaSecondary={formation.ctaSecondary}
       />
       <FormationAudience
@@ -87,10 +88,8 @@ export default async function FormationDetailPage({ params }: PageProps) {
       />
       <FormationTestimonials testimonials={formation.testimonials} />
 
-      {/* Tarifs et paiement en ligne : seulement quand le paiement est ouvert au public. */}
-      {paymentLive && formation.slug === BIM_FOUNDATIONS_PACKS.pageSlug ? (
-        <BimPricingBlock />
-      ) : null}
+      {/* Accroche vers la page tarifs : seulement quand le paiement est ouvert au public. */}
+      {paymentLive && hasTarifsPage(formation.slug) ? <BimTarifsTeaser /> : null}
 
       {/* ── REGISTRATION FORM (do not modify) ── */}
       <section id="registration-form" className="bg-white py-20">

@@ -23,8 +23,10 @@ export const TEST_PAYMENT_PRODUCT: PaymentProduct = {
 
 /**
  * Packs de la certification BIM Foundations Professional.
- * SYNCHRO : slugs, libellés et montants identiques au seed de
+ * SYNCHRO : slugs et libellés identiques au seed de
  * backend/migrations/20261124000000_cmi_products_codes_students.sql.
+ * Aucun montant ici : les prix affichés viennent toujours de
+ * GET /api/payments/products/:slug (même source que le montant débité).
  */
 export const BIM_FOUNDATIONS_PACKS = {
   /** Page formation (frontend/data/formations.ts). */
@@ -33,13 +35,11 @@ export const BIM_FOUNDATIONS_PACKS = {
     slug: "bim-foundations-pro",
     label: "BIM Foundations Professional — Pack Professionnels",
     shortLabel: "Pack Professionnels",
-    amountMad: 8500,
   },
   student: {
     slug: "bim-foundations-etudiant",
     label: "BIM Foundations Professional — Pack Étudiants",
     shortLabel: "Pack Étudiants",
-    amountMad: 5000,
   },
 } as const;
 

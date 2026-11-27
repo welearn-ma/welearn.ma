@@ -1,9 +1,13 @@
 import Image from "next/image";
+import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import type { InfoBannerItem } from "@/types/formation-page";
 import { BrochureCta } from "@/features/formations/brochure/BrochureCta";
 
 const BROCHURE_CTA_LABEL = "Télécharger la brochure";
+
+const primaryCtaClass =
+  "inline-flex items-center rounded-lg bg-wl-orange px-6 py-3 font-semibold text-white hover:bg-wl-orange-dark transition-colors";
 
 const secondaryCtaClass =
   "inline-flex items-center rounded-lg border border-white/40 bg-transparent px-6 py-3 font-semibold text-white hover:bg-white/10 transition-colors";
@@ -18,6 +22,11 @@ type Props = {
   infoBanner: InfoBannerItem[];
   heroImage: string;
   ctaPrimary: string;
+  /**
+   * Cible du bouton principal : le formulaire d'inscription par défaut, la
+   * page tarifs quand le paiement en ligne est ouvert (lib/payments/tarifs).
+   */
+  ctaPrimaryHref?: string;
   ctaSecondary: string;
 };
 
@@ -31,6 +40,7 @@ export function FormationDetailHero({
   infoBanner,
   heroImage,
   ctaPrimary,
+  ctaPrimaryHref = "#registration-form",
   ctaSecondary,
 }: Props) {
   return (
@@ -71,13 +81,17 @@ export function FormationDetailHero({
         </div>
 
         <div className="flex flex-wrap justify-center gap-4">
-          <a
-            href="#registration-form"
-            className="inline-flex items-center rounded-lg bg-wl-orange px-6 py-3 font-semibold text-white hover:bg-wl-orange-dark transition-colors"
-          >
-            {ctaPrimary}
-            <ChevronRight className="ml-1 h-4 w-4" />
-          </a>
+          {ctaPrimaryHref.startsWith("/") ? (
+            <Link href={ctaPrimaryHref} className={primaryCtaClass}>
+              {ctaPrimary}
+              <ChevronRight className="ml-1 h-4 w-4" aria-hidden="true" />
+            </Link>
+          ) : (
+            <a href={ctaPrimaryHref} className={primaryCtaClass}>
+              {ctaPrimary}
+              <ChevronRight className="ml-1 h-4 w-4" aria-hidden="true" />
+            </a>
+          )}
           {hasBrochure && formationSlug ? (
             <BrochureCta
               formationSlug={formationSlug}
