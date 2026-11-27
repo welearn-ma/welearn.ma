@@ -534,6 +534,18 @@ try {
     pAfter.amount_mad === 8500 && pAfter.promotion === null && after.posted.amount === "8500.00",
     `${pAfter.amount_mad} ${after.posted.amount}`);
 
+  // Page restee ouverte sur le prix promo, paiement apres la fin : refus
+  // sans commande (la page affiche le nouveau prix et redemande confirmation).
+  const ordersBefore = store.orders.size;
+  const stalePrice = await request("POST", "/api/payments/cmi/init", {
+    form: { ...CHECKOUT, ...PRO, expected_amount_mad: "6375.00" },
+  });
+  check("BF promo price confirmed after the end -> echec/?reason=price_changed, no order",
+    stalePrice.headers.location === `${SITE}/paiement/echec/?reason=price_changed` && store.orders.size === ordersBefore,
+    stalePrice.headers.location);
+  const newPrice = await init({ ...PRO, expected_amount_mad: "8500.00" });
+  check("BF catalogue price confirmed after the end -> 8500.00", newPrice.posted.amount === "8500.00", newPrice.posted.amount);
+
   // 12. Isolation
   check("Supabase client never loaded", !Object.keys(require.cache).some((k) => k.includes("supabaseClient")));
 } finally {

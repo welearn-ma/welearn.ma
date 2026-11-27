@@ -36,7 +36,10 @@ import { isValidEmail } from "../lib/emailAddress";
  *                       serveur) : prix promo ; un code de reduction est alors
  *                       refuse (non cumulables). Le montant est fige dans la
  *                       commande : le callback compare a la commande, jamais a
- *                       la promotion du moment.
+ *                       la promotion du moment. Champ facultatif
+ *                       `expected_amount_mad` (montant confirme par le
+ *                       client) : s'il differe du prix du moment, refus
+ *                       (price_changed) sans creer de commande.
  *   POST /cmi/callback  serveur-a-serveur CMI -> 200 text/plain
  *                       ACTION=POSTAUTH | APPROVED | FAILURE.
  *                       Si CETTE requete a fait passer la commande
@@ -56,6 +59,7 @@ export type PaymentFailureReason =
   | "code_required"
   | "code_invalid"
   | "code_not_cumulative"
+  | "price_changed"
   | "error"
   | "unavailable";
 
@@ -148,6 +152,12 @@ interface CheckoutInput {
   phone: string | null;
   /** Code saisi, forme canonique "WL-XXXX-XXXX" ; null si aucun. */
   code: string | null;
+  /**
+   * Montant affiche au client et confirme par lui (champ facultatif
+   * `expected_amount_mad`, en centimes) ; null si absent (ancien formulaire,
+   * page de test).
+   */
+  expectedAmountCents: number | null;
 }
 
 /** Valide le formulaire de commande ; retourne la raison d'echec sinon. */
@@ -226,6 +236,19 @@ export function parseCheckoutForm(
     }
   }
 
+  // Montant confirme (facultatif). Non-chaine ou format impossible -> invalide.
+  const rawExpected = formValue(form, "expected_amount_mad");
+  if (rawExpected === null) {
+    return "invalid";
+  }
+  let expectedAmountCents: number | null = null;
+  if (rawExpected?.trim()) {
+    expectedAmountCents = parseAmountToCents(rawExpected);
+    if (expectedAmountCents === null) {
+      return "invalid";
+    }
+  }
+
   return {
     formationSlug,
     customerName,
@@ -233,6 +256,7 @@ export function parseCheckoutForm(
     email,
     phone: phone || null,
     code,
+    expectedAmountCents,
   };
 }
 
@@ -367,6 +391,20 @@ export function createPaymentHandlers({
       // Remise calculee cote serveur, en centimes ; un code etudiant n'en
       // donne pas. Le code n'est PAS consomme ici.
       const pricing = priceOrder(product.amount_mad, code, promotion);
+
+      // Le client a confirme un montant (page de paiement) : si le prix du
+      // moment est different (promotion terminee ou desactivee entre-temps),
+      // aucune commande et aucun passage au CMI. La page de paiement affiche
+      // le nouveau prix et demande une nouvelle confirmation.
+      if (
+        input.expectedAmountCents !== null &&
+        input.expectedAmountCents !== amountToCents(pricing.amount_mad)
+      ) {
+        console.warn("[payments] init: price changed since display (no order created)");
+        redirectToFailure(res, config.siteUrl, "price_changed");
+        return;
+      }
+
       const oid = await createPendingOrder(input, pricing, code?.id ?? null, promotion, at);
       if (!oid) {
         redirectToFailure(res, config.siteUrl, "error");
