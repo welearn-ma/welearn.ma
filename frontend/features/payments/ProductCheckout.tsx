@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
 import { AlertCircle, FlaskConical } from "lucide-react";
 import {
@@ -8,15 +8,13 @@ import {
   TEST_PAYMENT_PRODUCT,
   studentProofPath,
 } from "@/data/payment";
-import {
-  fetchProduct,
-  getPaymentsApiBaseUrl,
-  parseProductSlug,
-  type ProductInfo,
-} from "@/lib/api/payments";
+import { getPaymentsApiBaseUrl, parseProductSlug, type ProductInfo } from "@/lib/api/payments";
+import { createLivePriceStore, type LiveEntry } from "@/lib/payments/live-price-store";
+import { expireProduct, promotionEndMs } from "@/lib/payments/promo-expiry";
 import { normalizeCode } from "@/lib/payments/code";
 import { formatAmountMad } from "@/lib/payments/format";
 import { CheckoutForm, type CheckoutProduct } from "./CheckoutForm";
+import { browserLiveClock, fetchLiveProduct } from "./useBimPackPrices";
 import {
   PaymentContactLine,
   PaymentResultFallback,
@@ -25,14 +23,9 @@ import {
   PaymentResultText,
 } from "./PaymentResult";
 
-type State =
-  | { kind: "loading" }
-  | { kind: "missing" }
-  | { kind: "unavailable" }
-  | { kind: "ready"; product: ProductInfo };
-
-/** Au-delà, setTimeout se déclencherait immédiatement (2^31 − 1 ms). */
-const MAX_TIMER_MS = 2_147_483_647;
+const LOADING: LiveEntry<ProductInfo> = { kind: "loading" };
+const NO_STORE: LiveEntry<ProductInfo> = { kind: "unavailable" };
+const noopSubscribe = () => () => undefined;
 
 /** Page de dépôt du justificatif associée à un produit « étudiant ». */
 function proofPathFor(slug: string): string | undefined {
@@ -71,8 +64,10 @@ function toCheckoutProduct(product: ProductInfo): CheckoutProduct {
  * (history.replaceState, `produit` conservé) : il ne reste ni dans l'URL
  * affichée ni dans l'historique.
  *
- * Fin d'une promotion affichée : le produit est relu à `ends_at` sans
- * démonter le formulaire (les champs saisis sont conservés).
+ * Promotion affichée : retirée sur place à sa fin exacte (prix catalogue,
+ * champs saisis conservés), puis le produit est relu ; relu aussi toutes les
+ * 2 min (désactivation dans l'admin). Au moment de payer, CheckoutForm relit
+ * le prix et demande une nouvelle confirmation s'il a changé.
  */
 export function ProductCheckout() {
   const searchParams = useSearchParams();
@@ -81,7 +76,6 @@ export function ProductCheckout() {
   // doit survivre à son retrait de l'URL.
   const [linkCode] = useState(() => normalizeCode(searchParams.get("code") ?? ""));
   const baseUrl = getPaymentsApiBaseUrl();
-  const [state, setState] = useState<State>({ kind: "loading" });
 
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -90,56 +84,40 @@ export function ProductCheckout() {
     window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
   }, []);
 
-  useEffect(() => {
-    if (!slug) {
-      setState({ kind: "missing" });
-      return;
+  // Un magasin de prix par produit (GET /api/payments/products/:slug).
+  const store = useMemo(
+    () =>
+      slug && baseUrl
+        ? createLivePriceStore({
+            keys: ["product"] as const,
+            fetchOne: () => fetchLiveProduct(slug, (product) => product),
+            expire: expireProduct,
+            promotionEnd: (product: ProductInfo) => promotionEndMs(product.promotion),
+            clock: browserLiveClock,
+          })
+        : null,
+    [slug, baseUrl],
+  );
+  const entry: LiveEntry<ProductInfo> = useSyncExternalStore(
+    store?.subscribe ?? noopSubscribe,
+    () => (store ? store.getSnapshot().product : NO_STORE),
+    () => LOADING,
+  );
+
+  if (!slug || !baseUrl || entry.kind !== "ready") {
+    if (slug && baseUrl && entry.kind === "loading") {
+      return <PaymentResultFallback />;
     }
-    if (!baseUrl) {
-      setState({ kind: "unavailable" });
-      return;
-    }
-    const controller = new AbortController();
-    setState({ kind: "loading" });
-    fetchProduct(baseUrl, slug, controller.signal)
-      .then((product) => setState(product ? { kind: "ready", product } : { kind: "missing" }))
-      .catch(() => {
-        if (!controller.signal.aborted) setState({ kind: "unavailable" });
-      });
-    return () => controller.abort();
-  }, [slug, baseUrl]);
-
-  /** Relit le produit sans repasser par l'écran de chargement. */
-  const refreshProduct = useCallback(() => {
-    if (!slug || !baseUrl) return;
-    fetchProduct(baseUrl, slug)
-      .then((product) => setState(product ? { kind: "ready", product } : { kind: "missing" }))
-      .catch(() => setState({ kind: "unavailable" }));
-  }, [slug, baseUrl]);
-
-  const promotionEnd = state.kind === "ready" ? state.product.promotion?.ends_at : undefined;
-  useEffect(() => {
-    if (!promotionEnd) return;
-    const delay = new Date(promotionEnd).getTime() - Date.now() + 1000;
-    if (!(delay <= MAX_TIMER_MS)) return;
-    const timer = window.setTimeout(refreshProduct, Math.max(delay, 0));
-    return () => window.clearTimeout(timer);
-  }, [promotionEnd, refreshProduct]);
-
-  if (state.kind === "loading") {
-    return <PaymentResultFallback />;
-  }
-
-  if (state.kind !== "ready") {
+    const missing = !slug || (entry.kind === "unavailable" && entry.missing);
     return (
       <PaymentResultShell>
         <PaymentResultHeader
           tone="warning"
           icon={AlertCircle}
-          title={state.kind === "missing" ? "Offre indisponible" : "Paiement indisponible"}
+          title={missing ? "Offre indisponible" : "Paiement indisponible"}
         />
         <PaymentResultText>
-          {state.kind === "missing"
+          {missing
             ? "Cette offre n'est pas disponible au paiement en ligne."
             : "Le paiement en ligne est momentanément indisponible. Merci de réessayer plus tard ou de nous contacter."}
         </PaymentResultText>
@@ -148,7 +126,8 @@ export function ProductCheckout() {
     );
   }
 
-  const isTest = state.product.slug === TEST_PAYMENT_PRODUCT.slug;
+  const product = entry.price;
+  const isTest = product.slug === TEST_PAYMENT_PRODUCT.slug;
   return (
     <section className="bg-wl-gray-light py-10 sm:py-14">
       <div className="mx-auto max-w-2xl px-4">
@@ -162,9 +141,9 @@ export function ProductCheckout() {
           </div>
         ) : null}
         <CheckoutForm
-          product={toCheckoutProduct(state.product)}
+          product={toCheckoutProduct(product)}
           initialCode={linkCode}
-          onPricingExpired={refreshProduct}
+          onPricingChanged={(fresh) => store?.put("product", fresh)}
         />
       </div>
     </section>

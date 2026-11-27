@@ -26,6 +26,8 @@ const REASON_MESSAGES = {
     "Ce code n'est pas valide pour cette commande. Vérifiez le code et l'adresse e-mail utilisée, ou contactez-nous.",
   code_not_cumulative:
     "Les codes de réduction ne sont pas cumulables avec l'offre promotionnelle en cours. Aucun montant n'a été débité. Réessayez sans code : le prix promotionnel s'applique automatiquement.",
+  price_changed:
+    "Le prix de cette offre a changé pendant votre demande de paiement (fin ou modification d'une promotion). Aucune commande n'a été créée et aucun montant n'a été débité. Cliquez sur « Réessayer » pour voir le nouveau prix avant de payer.",
   document:
     "Votre nom ou votre adresse e-mail contient un terme non accepté par la plateforme de paiement. Merci d'utiliser une autre adresse e-mail ou de nous contacter.",
   error:
