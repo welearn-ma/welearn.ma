@@ -9,7 +9,11 @@ import { legalEntity } from "@/data/legal";
 import { BIM_FOUNDATIONS_PACKS } from "@/data/payment";
 import { BimPricingCards } from "@/features/payments/BimPricingCards";
 import { TarifsPromoBanner } from "@/features/promo/BimPromoPlacements";
-import { hasTarifsPage, registrationFormPath, tarifsPath } from "@/lib/payments/tarifs";
+import {
+  hasTarifsPage,
+  registrationFormPath,
+  tarifsPath,
+} from "@/lib/payments/tarifs";
 
 /**
  * Page tarifs /formations/<slug>/tarifs/ (BIM Foundations uniquement).
@@ -29,11 +33,16 @@ export function generateStaticParams() {
   return [{ slug: BIM_FOUNDATIONS_PACKS.pageSlug }];
 }
 
-export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+export async function generateMetadata({
+  params,
+}: PageProps): Promise<Metadata> {
   const { slug } = await params;
   const formation = getFormationBySlug(slug);
   if (!paymentLive || !formation || !hasTarifsPage(slug)) {
-    return { title: "Page introuvable | Welearn", robots: { index: false, follow: false } };
+    return {
+      title: "Page introuvable | Welearn",
+      robots: { index: false, follow: false },
+    };
   }
   return {
     title: `Tarifs — ${formation.title} | Welearn`,
@@ -52,9 +61,9 @@ const FAQ = [
     // CGV art. 8
     answer: (
       <>
-        Après confirmation du paiement, vous recevez par e-mail vos identifiants d&apos;accès à la
-        plateforme de formation en ligne. L&apos;accès est ouvert sous 24 heures ouvrées à compter de
-        la confirmation du paiement (
+        Après confirmation du paiement, vous recevez par e-mail vos identifiants
+        d&apos;accès à la plateforme de formation en ligne. L&apos;accès est
+        ouvert sous 24 heures ouvrées à compter de la confirmation du paiement (
         <Link href="/cgv/#article-8" className={linkClass}>
           article 8 des CGV
         </Link>
@@ -63,31 +72,13 @@ const FAQ = [
     ),
   },
   {
-    question: "Puis-je me rétracter ?",
-    // Politique de remboursement art. 1 + CGV art. 8
-    answer: (
-      <>
-        La loi n° 31-08 prévoit un délai de rétractation de sept (7) jours. En cliquant sur
-        « Payer », vous demandez l&apos;exécution immédiate de la formation et renoncez à ce droit (
-        <Link href="/cgv/#article-8" className={linkClass}>
-          article 8 des CGV
-        </Link>
-        ). Les autres cas d&apos;annulation sont décrits dans la{" "}
-        <Link href="/remboursement/" className={linkClass}>
-          politique de remboursement
-        </Link>
-        .
-      </>
-    ),
-  },
-  {
     question: "Comment bénéficier du Pack Étudiants ?",
     // Parcours justificatif (StudentProofForm) + page de paiement (code lié à l'e-mail)
     answer: (
       <>
-        Envoyez votre justificatif de statut étudiant (PDF, JPG ou PNG, 5 Mo maximum). Après
-        vérification, vous recevez par e-mail un code personnel, à saisir sur la page de paiement avec
-        la même adresse e-mail.
+        Envoyez votre justificatif de statut étudiant (PDF, JPG ou PNG, 5 Mo
+        maximum). Après vérification, vous recevez par e-mail un code personnel,
+        à saisir sur la page de paiement avec la même adresse e-mail.
       </>
     ),
   },
@@ -96,8 +87,9 @@ const FAQ = [
     // CGV art. 6
     answer: (
       <>
-        Le paiement s&apos;effectue en ligne par carte bancaire, sur la plateforme de paiement sécurisée
-        du CMI (Centre Monétique Interbancaire), avec le protocole 3D Secure. Aucune donnée de carte
+        Le paiement s&apos;effectue en ligne par carte bancaire, sur la
+        plateforme de paiement sécurisée du CMI (Centre Monétique
+        Interbancaire), avec le protocole 3D Secure. Aucune donnée de carte
         bancaire n&apos;est collectée ni stockée par {legalEntity.name}.
       </>
     ),
@@ -117,7 +109,10 @@ export default async function FormationTarifsPage({ params }: PageProps) {
       {/* Bandeau rouge Black Friday (emplacement réservé, vide hors promotion). */}
       <TarifsPromoBanner />
 
-      <section className="bg-wl-gray-light pb-12 pt-8 lg:pb-16 lg:pt-10" aria-labelledby="formules-title">
+      <section
+        className="bg-wl-gray-light pb-12 pt-8 lg:pb-16 lg:pt-10"
+        aria-labelledby="formules-title"
+      >
         <div className="mx-auto max-w-5xl px-4 sm:px-6">
           <Link
             href={`/formations/${encodeURIComponent(slug)}/`}
@@ -129,7 +124,9 @@ export default async function FormationTarifsPage({ params }: PageProps) {
 
           {/* En-tête court (pas de hero) : nom, proposition de valeur, session. */}
           <header className="mb-12 mt-6 text-center">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-wl-blue">Tarifs</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-wl-blue">
+              Tarifs
+            </p>
             <h1 className="mt-2 text-balance text-3xl font-bold tracking-tight text-wl-text md:text-4xl">
               {formation.title}
             </h1>
@@ -138,7 +135,10 @@ export default async function FormationTarifsPage({ params }: PageProps) {
             </p>
             {formation.session ? (
               <p className="mt-3 inline-flex items-center gap-2 text-sm text-wl-text-secondary">
-                <CalendarDays className="h-4 w-4 text-wl-blue" aria-hidden="true" />
+                <CalendarDays
+                  className="h-4 w-4 text-wl-blue"
+                  aria-hidden="true"
+                />
                 Session : {formation.session}
               </p>
             ) : null}
@@ -158,7 +158,10 @@ export default async function FormationTarifsPage({ params }: PageProps) {
         </div>
       </section>
 
-      <section className="border-y border-wl-border bg-white py-10" aria-label="Paiement sécurisé">
+      <section
+        className="border-y border-wl-border bg-white py-10"
+        aria-label="Paiement sécurisé"
+      >
         <div className="mx-auto flex max-w-5xl flex-col items-center gap-4 px-4 sm:px-6">
           {/* Mention « sécurisé par CMI » : seulement si paymentLive (défaut du composant). */}
           <PaymentSecurityLogos />
@@ -199,7 +202,9 @@ export default async function FormationTarifsPage({ params }: PageProps) {
                     aria-hidden="true"
                   />
                 </summary>
-                <p className="mt-3 text-sm leading-relaxed text-wl-text-secondary">{item.answer}</p>
+                <p className="mt-3 text-sm leading-relaxed text-wl-text-secondary">
+                  {item.answer}
+                </p>
               </details>
             ))}
           </div>
