@@ -14,8 +14,12 @@ export type RegistrationResponse = {
   message: string;
 };
 
+/** Origine d'une demande (colonne registration_requests.source). */
+export type RegistrationSource = "inscription" | "brochure";
+
 export type RegistrationRecord = {
   id: string;
+  source: RegistrationSource;
   fullName: string;
   email: string;
   phone: string;
@@ -24,6 +28,10 @@ export type RegistrationRecord = {
   message?: string | null;
   formationSlug: string;
   formationTitle: string;
+  treated: boolean;
+  treatedAt: string | null;
+  treatedBy: string | null;
+  treatedNote: string | null;
   createdAt: string;
 };
 
@@ -31,4 +39,15 @@ export type RegistrationListResponse = {
   success: boolean;
   data: RegistrationRecord[];
   message?: string;
+};
+
+export type UpdateTreatedPayload = {
+  treated: boolean;
+  /** Requis quand treated=true ; ignore quand treated=false. */
+  note?: string;
+};
+
+export type UpdateTreatedResponse = {
+  success: boolean;
+  message: string;
 };

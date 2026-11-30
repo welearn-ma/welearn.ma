@@ -1,0 +1,235 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* Welearn brand colors - navy blue primary from logo, yellow only for hovers */
+:root {
+  /* ─── Design system tokens (reference design) ─── */
+  /* Brand */
+  --color-blue: #1B5FAA;
+  --color-blue-dark: #0D3D6E;
+  --color-orange: #E8721C;
+  --color-orange-dark: #D4600F;
+
+  /* Backgrounds */
+  --color-white: #FFFFFF;
+  --color-gray-light: #F5F6F8;
+  --color-surface: #FFFFFF;
+
+  /* Borders */
+  --color-border-ui: #E8EAED;
+
+  /* Text */
+  --color-text-primary: #1A1D23;
+  --color-text-secondary: #5C6370;
+  --color-text-tertiary: #8E95A2;
+
+  /* Semantic */
+  --color-success: #0E8A5F;
+  --color-accent-purple: #7C3AED;
+  --color-star: #F59E0B;
+  --color-highlight: #FDB44B;
+
+  /* Tints (icon backgrounds) */
+  --color-blue-tint: #E6F1FB;
+  --color-orange-tint: #FFF3E6;
+  --color-success-tint: #E6F5EE;
+  --color-purple-tint: #F0EDFF;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.2 0.05 250);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.2 0.05 250);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.2 0.05 250);
+  /* Primary stays navy blue */
+  --primary: oklch(0.25 0.08 250);
+  --primary-foreground: oklch(1 0 0);
+  /* Secondary now uses a light navy tint instead of yellow */
+  --secondary: oklch(0.95 0.02 250);
+  --secondary-foreground: oklch(0.25 0.08 250);
+  --muted: oklch(0.97 0.01 250);
+  --muted-foreground: oklch(0.45 0.03 250);
+  /* Accent now uses primary navy for consistency */
+  --accent: oklch(0.35 0.08 250);
+  --accent-foreground: oklch(1 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --destructive-foreground: oklch(1 0 0);
+  --border: oklch(0.9 0.01 250);
+  --input: oklch(0.9 0.01 250);
+  --ring: oklch(0.25 0.08 250);
+  --chart-1: oklch(0.25 0.08 250);
+  --chart-2: oklch(0.35 0.08 250);
+  --chart-3: oklch(0.45 0.08 250);
+  --chart-4: oklch(0.55 0.08 250);
+  --chart-5: oklch(0.65 0.08 250);
+  --radius: 0.5rem;
+  --sidebar: oklch(0.98 0 0);
+  --sidebar-foreground: oklch(0.2 0.05 250);
+  --sidebar-primary: oklch(0.25 0.08 250);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.95 0.01 250);
+  --sidebar-accent-foreground: oklch(0.2 0.05 250);
+  --sidebar-border: oklch(0.9 0.01 250);
+  --sidebar-ring: oklch(0.25 0.08 250);
+}
+
+.dark {
+  --background: oklch(0.15 0.03 250);
+  --foreground: oklch(0.98 0 0);
+  --card: oklch(0.18 0.03 250);
+  --card-foreground: oklch(0.98 0 0);
+  --popover: oklch(0.18 0.03 250);
+  --popover-foreground: oklch(0.98 0 0);
+  --primary: oklch(0.4 0.08 250);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.3 0.05 250);
+  --secondary-foreground: oklch(0.98 0 0);
+  --muted: oklch(0.25 0.03 250);
+  --muted-foreground: oklch(0.7 0.02 250);
+  --accent: oklch(0.45 0.08 250);
+  --accent-foreground: oklch(1 0 0);
+  --destructive: oklch(0.5 0.2 25);
+  --destructive-foreground: oklch(0.98 0 0);
+  --border: oklch(0.3 0.03 250);
+  --input: oklch(0.3 0.03 250);
+  --ring: oklch(0.4 0.08 250);
+  --chart-1: oklch(0.6 0.08 250);
+  --chart-2: oklch(0.5 0.08 250);
+  --chart-3: oklch(0.4 0.08 250);
+  --chart-4: oklch(0.7 0.08 250);
+  --chart-5: oklch(0.55 0.08 250);
+  --sidebar: oklch(0.18 0.03 250);
+  --sidebar-foreground: oklch(0.98 0 0);
+  --sidebar-primary: oklch(0.4 0.08 250);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.25 0.03 250);
+  --sidebar-accent-foreground: oklch(0.98 0 0);
+  --sidebar-border: oklch(0.3 0.03 250);
+  --sidebar-ring: oklch(0.4 0.08 250);
+}
+
+@theme {
+  /* ─── Welearn utility tokens (wl- prefix) ─── */
+  --color-wl-blue: #1B5FAA;
+  --color-wl-blue-dark: #0D3D6E;
+  --color-wl-blue-tint: #E6F1FB;
+  --color-wl-orange: #E8721C;
+  --color-wl-orange-dark: #D4600F;
+  --color-wl-orange-tint: #FFF3E6;
+  --color-wl-gray-light: #F5F6F8;
+  --color-wl-border: #E8EAED;
+  --color-wl-text: #1A1D23;
+  --color-wl-text-secondary: #5C6370;
+  --color-wl-text-tertiary: #8E95A2;
+  --color-wl-success: #0E8A5F;
+  --color-wl-success-tint: #E6F5EE;
+  --color-wl-accent-purple: #7C3AED;
+  --color-wl-purple-tint: #F0EDFF;
+  --color-wl-star: #F59E0B;
+  --color-wl-highlight: #FDB44B;
+}
+
+@theme inline {
+  --font-sans: "Geist", "Geist Fallback";
+  --font-mono: "Geist Mono", "Geist Mono Fallback";
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  /* Custom colors for Welearn - gold only for hover states */
+  --color-welearn-navy: oklch(0.25 0.08 250);
+  --color-welearn-navy-light: oklch(0.35 0.08 250);
+  /* Added darker navy for footer */
+  --color-welearn-navy-dark: oklch(0.15 0.08 250);
+  --color-welearn-gold: oklch(0.75 0.15 85);
+  /* Tertiary accent color - vibrant orange/coral for highlights */
+  --color-welearn-tertiary: oklch(0.65 0.22 48);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}
+
+@layer components {
+  .wl-prose {
+    @apply text-wl-text leading-relaxed;
+  }
+  .wl-prose > * + * {
+    @apply mt-6;
+  }
+  .wl-prose h1,
+  .wl-prose h2,
+  .wl-prose h3 {
+    @apply font-bold text-wl-text leading-snug mt-10 mb-2;
+  }
+  .wl-prose h2 {
+    @apply text-2xl;
+  }
+  .wl-prose h3 {
+    @apply text-xl;
+  }
+  .wl-prose p {
+    @apply text-wl-text-secondary;
+  }
+  .wl-prose ul,
+  .wl-prose ol {
+    @apply pl-6 text-wl-text-secondary space-y-2;
+  }
+  .wl-prose ul {
+    @apply list-disc;
+  }
+  .wl-prose ol {
+    @apply list-decimal;
+  }
+  .wl-prose blockquote {
+    @apply border-l-4 border-wl-blue/30 pl-4 italic text-wl-text-secondary;
+  }
+  .wl-prose strong {
+    @apply text-wl-text font-semibold;
+  }
+  .wl-prose table {
+    @apply w-full border-collapse text-sm;
+  }
+  .wl-prose th,
+  .wl-prose td {
+    @apply border border-wl-border px-3 py-2 text-left;
+  }
+}
