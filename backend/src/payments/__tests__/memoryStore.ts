@@ -1,4 +1,5 @@
 import { randomUUID } from "crypto";
+import type { PromotionRecord, PromotionWithProducts } from "../../commerce/promotions";
 import type { AdminCommerceStore, ProofReview, StudentProofStore } from "../../commerce/store";
 import type {
   CodeKind,
@@ -58,7 +59,11 @@ export class MemoryPaymentStore implements PaymentStore, StudentProofStore, Admi
   readonly codes = new Map<string, CodeRecord>();
   readonly proofs = new Map<string, StudentProofRecord>();
   readonly activity: NewActivityEntry[] = [];
+  readonly promotions = new Map<string, PromotionRecord>();
+  /** promotion_products : id de promotion -> slugs. */
+  readonly promotionProducts = new Map<string, Set<string>>();
   readonly fail = {
+    findPromotions: false,
     getProduct: false,
     insertOrder: false,
     findOrderByOid: false,
@@ -128,6 +133,22 @@ export class MemoryPaymentStore implements PaymentStore, StudentProofStore, Admi
     return record;
   }
 
+  addPromotion(
+    promotion: Partial<PromotionRecord> & Pick<PromotionRecord, "starts_at" | "ends_at">,
+    productSlugs: string[],
+  ): PromotionRecord {
+    const record: PromotionRecord = {
+      id: randomUUID(),
+      label: "Black Friday",
+      percent_off: 25,
+      active: true,
+      ...promotion,
+    };
+    this.promotions.set(record.id, record);
+    this.promotionProducts.set(record.id, new Set(productSlugs));
+    return record;
+  }
+
   codeByValue(value: string): CodeRecord | undefined {
     return [...this.codes.values()].find((code) => code.code === value);
   }
@@ -173,7 +194,6 @@ export class MemoryPaymentStore implements PaymentStore, StudentProofStore, Admi
       formation_slug: order.formation_slug,
       amount_mad: order.amount_mad,
       status: order.status,
-      access_choice: order.access_choice,
       paid_at: order.paid_at,
       cmi_trans_id: order.cmi_trans_id,
       code_id: order.code_id,
@@ -203,10 +223,10 @@ export class MemoryPaymentStore implements PaymentStore, StudentProofStore, Admi
       list_amount_mad: order.list_amount_mad,
       discount_mad: order.discount_mad,
       code_id: order.code_id,
+      promotion_id: order.promotion_id,
       customer_name: order.customer_name,
       customer_email: order.customer_email,
       customer_phone: order.customer_phone,
-      access_choice: order.access_choice,
       access_available_at: order.access_available_at,
       paid_at: order.paid_at,
       cmi_trans_id: order.cmi_trans_id,
@@ -238,6 +258,18 @@ export class MemoryPaymentStore implements PaymentStore, StudentProofStore, Admi
     if (event) {
       Object.assign(event, outcome);
     }
+  }
+
+  async findPromotionsForProduct(productSlug: string): Promise<PromotionRecord[]> {
+    if (this.fail.findPromotions) simulated();
+    return [...this.promotions.values()]
+      .filter((promotion) => promotion.active && this.promotionProducts.get(promotion.id)?.has(productSlug))
+      .map((promotion) => ({ ...promotion }));
+  }
+
+  async findPromotionById(id: string): Promise<PromotionRecord | null> {
+    const promotion = this.promotions.get(id);
+    return promotion ? { ...promotion } : null;
   }
 
   async findCodeByCode(code: string): Promise<CodeRecord | null> {
@@ -371,6 +403,33 @@ export class MemoryPaymentStore implements PaymentStore, StudentProofStore, Admi
       return false;
     }
     code.revoked_at = revokedAt;
+    return true;
+  }
+
+  private withProducts(promotion: PromotionRecord): PromotionWithProducts {
+    return {
+      ...promotion,
+      product_slugs: [...(this.promotionProducts.get(promotion.id) ?? [])].sort(),
+    };
+  }
+
+  async listPromotions(): Promise<PromotionWithProducts[]> {
+    return [...this.promotions.values()]
+      .sort((a, b) => b.starts_at.localeCompare(a.starts_at))
+      .map((promotion) => this.withProducts(promotion));
+  }
+
+  async findPromotion(id: string): Promise<PromotionWithProducts | null> {
+    const promotion = this.promotions.get(id);
+    return promotion ? this.withProducts(promotion) : null;
+  }
+
+  async setPromotionActive(id: string, active: boolean, _at: string): Promise<boolean> {
+    const promotion = this.promotions.get(id);
+    if (!promotion || promotion.active === active) {
+      return false;
+    }
+    promotion.active = active;
     return true;
   }
 

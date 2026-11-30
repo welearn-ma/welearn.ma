@@ -4,10 +4,10 @@
  * pour que les endpoints puissent etre testes sans toucher a la base.
  */
 
+import type { PromotionRecord } from "../commerce/promotions";
 import type { CodeRecord, ProductRecord } from "../commerce/types";
 
 export type OrderStatus = "PENDING" | "PAID" | "FAILED" | "CANCELLED";
-export type AccessChoice = "immediate" | "after_withdrawal";
 export type PaymentEventSource = "callback" | "return";
 
 export interface NewOrder {
@@ -19,13 +19,18 @@ export interface NewOrder {
   discount_mad: number;
   /** Code utilise (consomme seulement au passage en PAID). */
   code_id: string | null;
+  /**
+   * Promotion appliquee (remise = discount_mad, prix d'origine =
+   * list_amount_mad) ; null sans promotion. Jamais cumulee avec un code de
+   * reduction.
+   */
+  promotion_id: string | null;
   currency: string;
   customer_name: string;
   customer_email: string;
   customer_phone: string | null;
   cgv_accepted_at: string;
   cgv_version: string;
-  access_choice: AccessChoice;
 }
 
 /** Colonnes lues par les endpoints : aucune donnee client. */
@@ -34,7 +39,6 @@ export interface OrderRecord {
   formation_slug: string;
   amount_mad: number;
   status: OrderStatus;
-  access_choice: AccessChoice;
   paid_at: string | null;
   /** TransId CMI du paiement capture (detection des doubles approbations). */
   cmi_trans_id: string | null;
@@ -55,10 +59,11 @@ export interface OrderDetails {
   list_amount_mad: number | null;
   discount_mad: number;
   code_id: string | null;
+  /** null sans promotion (et sur les commandes anterieures a 20261127005000). */
+  promotion_id: string | null;
   customer_name: string;
   customer_email: string;
   customer_phone: string | null;
-  access_choice: AccessChoice;
   access_available_at: string | null;
   paid_at: string | null;
   cmi_trans_id: string | null;
@@ -117,6 +122,13 @@ export interface PaymentStore {
   findOrderDetails(oid: string): Promise<OrderDetails | null>;
   /** Code par son id, ou null. */
   findCodeById(id: string): Promise<CodeRecord | null>;
+  /**
+   * Promotions ACTIVES (active = true) liees au produit, quelle que soit
+   * leur fenetre : l'appelant choisit avec runningPromotion(now).
+   */
+  findPromotionsForProduct(productSlug: string): Promise<PromotionRecord[]>;
+  /** Promotion par son id (active ou non), ou null. */
+  findPromotionById(id: string): Promise<PromotionRecord | null>;
   /** `column` = `at`, seulement s'il est encore NULL. */
   markOrderEmailSent(oid: string, column: OrderEmailColumn, at: string): Promise<void>;
   /** Ne leve jamais : retourne null si l'insertion echoue. */

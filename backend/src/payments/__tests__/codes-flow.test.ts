@@ -25,7 +25,6 @@ const CHECKOUT: Record<string, string> = {
   customer_email: EMAIL,
   customer_phone: "",
   cgv_accepted: "on",
-  access_choice: "after_withdrawal",
 };
 
 const APPROVED = { ProcReturnCode: "00", Response: "Approved", TransId: "T-1", AuthCode: "A1" };
@@ -349,6 +348,7 @@ describe("POST /codes/check", () => {
       amount_mad: 8075,
       list_amount_mad: 8500,
       discount_mad: 425,
+      promotion: null,
     });
     expect(res.headers["access-control-allow-origin"]).toBe(SITE);
     expect(store.codes.get(discount.id)!.used_count).toBe(0);
@@ -361,6 +361,7 @@ describe("POST /codes/check", () => {
       amount_mad: 5000,
       list_amount_mad: 5000,
       discount_mad: 0,
+      promotion: null,
     });
   });
 
@@ -432,7 +433,7 @@ describe("POST /codes/check", () => {
 // ---------------------------------------------------------------------------
 
 describe("GET /products/:slug", () => {
-  it("active product → label, amount, requires_student_code", async () => {
+  it("active product, no promotion → label, amount = list price, requires_student_code", async () => {
     const res = await request(server.base, "GET", `/api/payments/products/${STUDENT}`, {
       headers: { origin: SITE },
     });
@@ -441,7 +442,10 @@ describe("GET /products/:slug", () => {
       slug: STUDENT,
       label: "BIM Foundations Professional — Pack Étudiants",
       amount_mad: 5000,
+      list_amount_mad: 5000,
+      discount_mad: 0,
       requires_student_code: true,
+      promotion: null,
     });
     expect(res.headers["access-control-allow-origin"]).toBe(SITE);
   });
@@ -455,6 +459,38 @@ describe("GET /products/:slug", () => {
       expect(JSON.parse(res.body)).toEqual({ error: "not_found" });
     },
   );
+});
+
+describe("CORS of the site routes: SITE_URL + www, plus CORS_ORIGIN origins", () => {
+  const LOCAL = "http://localhost:3000";
+  const EVIL = "https://evil.example.test";
+  const allowOrigin = async (origin: string) => {
+    const product = await request(server.base, "GET", `/api/payments/products/${PRO}`, { headers: { origin } });
+    const preflight = await request(server.base, "OPTIONS", "/api/payments/codes/check", {
+      headers: { origin, "access-control-request-method": "POST", "access-control-request-headers": "content-type" },
+    });
+    const status = await request(server.base, "GET", "/api/payments/order-status?ref=NOPE", { headers: { origin } });
+    return [product, preflight, status].map((res) => res.headers["access-control-allow-origin"]);
+  };
+
+  it("without extra origins: localhost is not allowed (unchanged behaviour)", async () => {
+    expect(await allowOrigin(LOCAL)).toEqual([undefined, undefined, undefined]);
+  });
+
+  it("with CORS_ORIGIN origins: allowed on products, code check and order status; others still refused", async () => {
+    await server.close();
+    server = await startServer({
+      payments: createPaymentsRouter({
+        cmi: { enabled: true, config: CONFIG },
+        store,
+        now: () => clock,
+        extraOrigins: [LOCAL],
+      }),
+    });
+    expect(await allowOrigin(LOCAL)).toEqual([LOCAL, LOCAL, LOCAL]);
+    expect(await allowOrigin(SITE)).toEqual([SITE, SITE, SITE]);
+    expect(await allowOrigin(EVIL)).toEqual([undefined, undefined, undefined]);
+  });
 });
 
 describe("payments disabled", () => {

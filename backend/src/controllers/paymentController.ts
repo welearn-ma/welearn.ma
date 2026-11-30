@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import { codeRejection, normalizeCode, priceOrder, type OrderPricing } from "../commerce/codes";
+import { runningPromotion, type PromotionRecord } from "../commerce/promotions";
 import type { CodeRecord, ProductRecord } from "../commerce/types";
 import type { CmiConfig } from "../config/cmi";
 import { CGV_VERSION } from "../config/legal";
@@ -18,7 +19,6 @@ import {
 } from "../payments/cmi";
 import {
   PaymentStoreError,
-  type AccessChoice,
   type OrderRecord,
   type PaymentEventSource,
   type PaymentStore,
@@ -32,6 +32,11 @@ import { isValidEmail } from "../lib/emailAddress";
  *                       poste le formulaire signe vers la passerelle CMI.
  *                       Champ facultatif `code` (etudiant ou reduction) : verifie
  *                       ici, consomme seulement au passage en PAID.
+ *                       Promotion en cours (table promotions, horloge du
+ *                       serveur) : prix promo ; un code de reduction est alors
+ *                       refuse (non cumulables). Le montant est fige dans la
+ *                       commande : le callback compare a la commande, jamais a
+ *                       la promotion du moment.
  *   POST /cmi/callback  serveur-a-serveur CMI -> 200 text/plain
  *                       ACTION=POSTAUTH | APPROVED | FAILURE.
  *                       Si CETTE requete a fait passer la commande
@@ -50,6 +55,7 @@ export type PaymentFailureReason =
   | "name_latin"
   | "code_required"
   | "code_invalid"
+  | "code_not_cumulative"
   | "error"
   | "unavailable";
 
@@ -65,7 +71,6 @@ const PHONE_REGEX = /^\+?[0-9\s().-]{8,20}$/;
 const MAX_SLUG_LENGTH = 100;
 const MAX_NAME_LENGTH = 255; // BillToName : Alphabetic (255)
 const ORDER_REF_REGEX = /^[A-Za-z0-9]{1,64}$/; // oid : Alphanumeric (64)
-const WITHDRAWAL_PERIOD_MS = 7 * 24 * 60 * 60 * 1000; // CGV art. 8 : 7 jours
 
 // ---------------------------------------------------------------------------
 // Reponses
@@ -141,7 +146,6 @@ interface CheckoutInput {
   billToName: string;
   email: string;
   phone: string | null;
-  accessChoice: AccessChoice;
   /** Code saisi, forme canonique "WL-XXXX-XXXX" ; null si aucun. */
   code: string | null;
 }
@@ -165,15 +169,16 @@ export function parseCheckoutForm(
   const email = read("customer_email");
   const rawPhone = read("customer_phone");
   const cgvAccepted = read("cgv_accepted");
-  const accessChoice = read("access_choice");
+  // access_choice n'est plus demande (CGV art. 8 : acces immediat pour
+  // tous) ; s'il est encore poste par un ancien formulaire en cache, il est
+  // ignore.
 
   if (
     formationSlug === null ||
     customerName === null ||
     email === null ||
     rawPhone === null ||
-    cgvAccepted === null ||
-    accessChoice === null
+    cgvAccepted === null
   ) {
     return "invalid";
   }
@@ -195,9 +200,6 @@ export function parseCheckoutForm(
     return "invalid";
   }
   if (cgvAccepted !== "on" && cgvAccepted !== "true") {
-    return "invalid";
-  }
-  if (accessChoice !== "immediate" && accessChoice !== "after_withdrawal") {
     return "invalid";
   }
 
@@ -230,7 +232,6 @@ export function parseCheckoutForm(
     billToName,
     email,
     phone: phone || null,
-    accessChoice,
     code,
   };
 }
@@ -273,6 +274,7 @@ export function createPaymentHandlers({
     input: CheckoutInput,
     pricing: OrderPricing,
     codeId: string | null,
+    promotion: PromotionRecord | null,
     createdAt: Date,
   ): Promise<string | null> {
     for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -284,13 +286,13 @@ export function createPaymentHandlers({
         list_amount_mad: pricing.list_amount_mad,
         discount_mad: pricing.discount_mad,
         code_id: codeId,
+        promotion_id: promotion?.id ?? null,
         currency: CURRENCY_MAD,
         customer_name: input.customerName,
         customer_email: input.email,
         customer_phone: input.phone,
         cgv_accepted_at: createdAt.toISOString(),
         cgv_version: CGV_VERSION,
-        access_choice: input.accessChoice,
       });
       if (outcome === "inserted") {
         return oid;
@@ -353,10 +355,19 @@ export function createPaymentHandlers({
         return;
       }
 
+      // Promotion lue en base, evaluee a l'heure du serveur. Non cumulable
+      // avec un code de reduction (CGV art. 5) : refus explicite plutot qu'un
+      // code ignore en silence. Le code etudiant reste exige et compatible.
+      const promotion = runningPromotion(await store.findPromotionsForProduct(product.slug), at);
+      if (promotion && code?.kind === "discount") {
+        redirectToFailure(res, config.siteUrl, "code_not_cumulative");
+        return;
+      }
+
       // Remise calculee cote serveur, en centimes ; un code etudiant n'en
       // donne pas. Le code n'est PAS consomme ici.
-      const pricing = priceOrder(product.amount_mad, code);
-      const oid = await createPendingOrder(input, pricing, code?.id ?? null, at);
+      const pricing = priceOrder(product.amount_mad, code, promotion);
+      const oid = await createPendingOrder(input, pricing, code?.id ?? null, promotion, at);
       if (!oid) {
         redirectToFailure(res, config.siteUrl, "error");
         return;
@@ -470,6 +481,11 @@ export function createPaymentHandlers({
     }
   }
 
+  /**
+   * Montant recu = montant FIGE dans la commande a sa creation. Jamais
+   * recalcule ici : une commande creee pendant une promotion garde son prix
+   * promo meme si le callback arrive apres la fin (ou la desactivation).
+   */
   function amountMatches(received: string | null, order: OrderRecord): boolean {
     if (received === null) {
       return false;
@@ -512,15 +528,13 @@ export function createPaymentHandlers({
       return "FAILURE";
     }
 
-    const paidAt = now();
-    const accessAvailableAt =
-      order.access_choice === "after_withdrawal"
-        ? new Date(paidAt.getTime() + WITHDRAWAL_PERIOD_MS)
-        : paidAt;
+    // Acces immediat pour toute commande (CGV art. 8 : le clic sur « Payer »
+    // vaut demande d'acces immediat et renonciation au droit de retractation).
+    const paidAt = now().toISOString();
 
     const updated = await store.markOrderPaid(oid, {
-      paid_at: paidAt.toISOString(),
-      access_available_at: accessAvailableAt.toISOString(),
+      paid_at: paidAt,
+      access_available_at: paidAt,
       cmi_trans_id: transId,
       cmi_auth_code: cmiField(body, "AuthCode"),
       cmi_proc_return_code: PROC_RETURN_CODE_APPROVED,
