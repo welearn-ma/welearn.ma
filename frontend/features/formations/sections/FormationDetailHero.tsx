@@ -1,9 +1,14 @@
+import type { ReactNode } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import type { InfoBannerItem } from "@/types/formation-page";
 import { BrochureCta } from "@/features/formations/brochure/BrochureCta";
 
 const BROCHURE_CTA_LABEL = "Télécharger la brochure";
+
+const primaryCtaClass =
+  "relative inline-flex items-center rounded-lg bg-wl-orange px-6 py-3 font-semibold text-white hover:bg-wl-orange-dark transition-colors";
 
 const secondaryCtaClass =
   "inline-flex items-center rounded-lg border border-white/40 bg-transparent px-6 py-3 font-semibold text-white hover:bg-white/10 transition-colors";
@@ -18,6 +23,17 @@ type Props = {
   infoBanner: InfoBannerItem[];
   heroImage: string;
   ctaPrimary: string;
+  /**
+   * Cible du bouton principal : le formulaire d'inscription par défaut, la
+   * page tarifs quand le paiement en ligne est ouvert (lib/payments/tarifs).
+   */
+  ctaPrimaryHref?: string;
+  /** id du bouton principal (observé par la barre d'action mobile). */
+  ctaPrimaryId?: string;
+  /** Décor posé sur le bouton principal (nœud Black Friday). */
+  ctaPrimaryAdornment?: ReactNode;
+  /** Ligne sous les boutons (note de promotion). */
+  afterCtas?: ReactNode;
   ctaSecondary: string;
 };
 
@@ -31,6 +47,10 @@ export function FormationDetailHero({
   infoBanner,
   heroImage,
   ctaPrimary,
+  ctaPrimaryHref = "#registration-form",
+  ctaPrimaryId,
+  ctaPrimaryAdornment,
+  afterCtas,
   ctaSecondary,
 }: Props) {
   return (
@@ -71,13 +91,19 @@ export function FormationDetailHero({
         </div>
 
         <div className="flex flex-wrap justify-center gap-4">
-          <a
-            href="#registration-form"
-            className="inline-flex items-center rounded-lg bg-wl-orange px-6 py-3 font-semibold text-white hover:bg-wl-orange-dark transition-colors"
-          >
-            {ctaPrimary}
-            <ChevronRight className="ml-1 h-4 w-4" />
-          </a>
+          {ctaPrimaryHref.startsWith("/") ? (
+            <Link id={ctaPrimaryId} href={ctaPrimaryHref} className={primaryCtaClass}>
+              {ctaPrimary}
+              <ChevronRight className="ml-1 h-4 w-4" aria-hidden="true" />
+              {ctaPrimaryAdornment}
+            </Link>
+          ) : (
+            <a id={ctaPrimaryId} href={ctaPrimaryHref} className={primaryCtaClass}>
+              {ctaPrimary}
+              <ChevronRight className="ml-1 h-4 w-4" aria-hidden="true" />
+              {ctaPrimaryAdornment}
+            </a>
+          )}
           {hasBrochure && formationSlug ? (
             <BrochureCta
               formationSlug={formationSlug}
@@ -91,6 +117,7 @@ export function FormationDetailHero({
             </a>
           )}
         </div>
+        {afterCtas}
       </div>
     </section>
   );

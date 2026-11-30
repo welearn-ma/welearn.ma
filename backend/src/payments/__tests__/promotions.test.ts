@@ -440,6 +440,59 @@ describe("POST /cmi/init: server-side promo price", () => {
   });
 });
 
+describe("POST /cmi/init: the amount the customer confirmed (expected_amount_mad)", () => {
+  it("promo price confirmed, promotion still running → 6375.00 to CMI", async () => {
+    const { posted } = await initOk({ expected_amount_mad: "6375.00" });
+    expect(posted.amount).toBe("6375.00");
+  });
+
+  it.each([
+    ["ended (01/12 00:00:00)", () => {
+      clock = END;
+    }],
+    ["deactivated early in the admin", () => {
+      store.promotions.get(blackFriday.id)!.active = false;
+    }],
+  ])("promo price confirmed, promotion %s → echec?reason=price_changed, no order, nothing sent to CMI", async (_label, change) => {
+    change();
+    const res = await init({ expected_amount_mad: "6375.00" });
+    expect(res.status).toBe(302);
+    expect(res.headers.location).toBe(failure("price_changed"));
+    expect(res.body).not.toContain("est3Dgate");
+    expect(store.orders.size).toBe(0);
+  });
+
+  it("catalogue price confirmed after the end → 8500.00 (a new order at the new price)", async () => {
+    clock = END_PLUS_30;
+    const { posted, order } = await initOk({ expected_amount_mad: "8500.00" });
+    expect(posted.amount).toBe("8500.00");
+    expect(order.promotion_id).toBeNull();
+  });
+
+  it("Pack Étudiants: 3750.00 confirmed → ok during, price_changed after (student code not consumed)", async () => {
+    const during = await initOk({ formation_slug: STUDENT, code: "WL-STUD-BBBB", expected_amount_mad: "3750.00" });
+    expect(during.posted.amount).toBe("3750.00");
+
+    clock = END;
+    const res = await init({ formation_slug: STUDENT, code: "WL-STUD-BBBB", expected_amount_mad: "3750.00" });
+    expect(res.headers.location).toBe(failure("price_changed"));
+    expect(store.orders.size).toBe(1);
+    expect(store.codes.get(student.id)!.used_count).toBe(0);
+  });
+
+  it("comma decimal accepted; field absent (old page in cache) → server price as before", async () => {
+    expect((await initOk({ expected_amount_mad: "6375,00" })).posted.amount).toBe("6375.00");
+    expect((await initOk()).posted.amount).toBe("6375.00");
+    expect((await initOk({ expected_amount_mad: "" })).posted.amount).toBe("6375.00");
+  });
+
+  it.each(["abc", "6375.123", "-1", "6 375"])("malformed %j → echec?reason=invalid, no order", async (value) => {
+    const res = await init({ expected_amount_mad: value });
+    expect(res.headers.location).toBe(failure("invalid"));
+    expect(store.orders.size).toBe(0);
+  });
+});
+
 describe("callback: the amount is the order's, never the current promotion's", () => {
   it("order created on 30/11 23:59:59, callback after the end → promo amount accepted, PAID", async () => {
     clock = LAST_SECOND;

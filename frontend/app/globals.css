@@ -233,3 +233,75 @@
     @apply border border-wl-border px-3 py-2 text-left;
   }
 }
+
+/* ── Visuel « paquet cadeau » de promotion (features/promo/GiftWrap.tsx, SatinBow.tsx) ── */
+.wl-gift-shadow {
+  filter: drop-shadow(0 2px 2.5px rgb(0 0 0 / 0.35));
+}
+/* Nœud en satin : ombre portée douce, posé sur le ruban et la carte. */
+.wl-bow-shadow {
+  filter: drop-shadow(0 2px 2.5px rgb(0 0 0 / 0.38)) drop-shadow(0 6px 8px rgb(0 0 0 / 0.18));
+}
+/* Reflet doré : invisible sans animation (mouvement réduit). */
+.wl-gift-shimmer {
+  opacity: 0;
+}
+@keyframes wl-bow-pop {
+  from { transform: scale(0.8); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+@keyframes wl-bow-sway-l {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(3deg); }
+}
+@keyframes wl-bow-sway-r {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-3deg); }
+}
+@keyframes wl-gift-shimmer {
+  0% { stroke-dashoffset: 0; opacity: 0.85; }
+  85% { opacity: 0.85; }
+  100% { stroke-dashoffset: -276; opacity: 0; }
+}
+/* Animations courtes (moins de 5 s au total, puis immobiles : WCAG 2.2.2). */
+@media (prefers-reduced-motion: no-preference) {
+  .wl-bow-pop {
+    animation: wl-bow-pop 400ms cubic-bezier(0.34, 1.3, 0.64, 1) both;
+  }
+  .wl-bow-tail {
+    transform-box: fill-box;
+  }
+  .wl-bow-tail-l {
+    transform-origin: 100% 0;
+    animation: wl-bow-sway-l 1.6s ease-in-out 450ms 2;
+  }
+  .wl-bow-tail-r {
+    transform-origin: 0 0;
+    animation: wl-bow-sway-r 1.6s ease-in-out 450ms 2;
+  }
+  .wl-gift-shimmer {
+    animation: wl-gift-shimmer 2.6s linear 600ms 1 both;
+  }
+}
+
+/* Bandeau rouge de la page tarifs : place réservée seulement si une promotion
+   en cours a déjà été vue par ce navigateur (features/promo/promo-hint.ts). */
+html[data-promo-hint] .wl-promo-banner-slot {
+  min-height: 5rem;
+}
+@media (min-width: 40rem) {
+  html[data-promo-hint] .wl-promo-banner-slot {
+    min-height: 3.5rem;
+  }
+}
+
+/* Bandeau d'annonce Black Friday : déroulé doux (aucun si mouvement réduit). */
+@keyframes wl-bar-in {
+  from { max-height: 0; }
+  to { max-height: 6rem; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wl-bar-in {
+    animation: wl-bar-in 300ms ease-out both;
+  }
+}

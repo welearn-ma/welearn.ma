@@ -11,7 +11,9 @@ import { LAST_CHECKOUT_KEY, type PaymentProduct } from "@/data/payment";
 import {
   checkPaymentCode,
   cmiInitUrl,
+  fetchProduct,
   getPaymentsApiBaseUrl,
+  type ProductInfo,
   type PublicPromotion,
 } from "@/lib/api/payments";
 import { normalizeCode } from "@/lib/payments/code";
@@ -25,6 +27,7 @@ import {
   validateCustomerPhone,
 } from "@/lib/payments/checkout-validation";
 import { formatAmountMad, formatOfferEnd, formatPromotionBadge } from "@/lib/payments/format";
+import { formatExpectedAmount, priceChangedMessage, pricingChanged } from "@/lib/payments/promo-expiry";
 import { PHONE_COUNTRIES } from "@/lib/phone-countries";
 
 /**
@@ -66,9 +69,9 @@ function notCumulativeMessage(promotion: PublicPromotion | null): string {
   return `Les codes de réduction ne sont pas cumulables avec ${offer}, déjà appliquée au prix affiché. Effacez le code pour continuer : il ne sera pas utilisé.`;
 }
 
-/** Hors délai : l'offre affichée est terminée, le montant va être relu. */
-const OFFER_ENDED_MESSAGE =
-  "Cette offre est terminée : le montant a été mis à jour. Vérifiez-le avant de payer.";
+/** Relecture du prix impossible au moment de payer : rien n'est envoyé. */
+const PRICE_CHECK_FAILED_MESSAGE =
+  "Le prix n'a pas pu être vérifié avant le paiement. Aucun paiement n'a été effectué. Merci de réessayer dans un instant.";
 
 type CodeCheck =
   | { state: "idle" }
@@ -149,7 +152,7 @@ function NewTabLink({ href, children }: { href: string; children: string }) {
 export function CheckoutForm({
   product,
   initialCode = null,
-  onPricingExpired,
+  onPricingChanged,
 }: {
   product: CheckoutProduct;
   /**
@@ -157,8 +160,11 @@ export function CheckoutForm({
    * code, puis est vérifié automatiquement une fois l'e-mail saisi.
    */
   initialCode?: string | null;
-  /** Promotion affichée terminée au moment de payer : relire le produit. */
-  onPricingExpired?: () => void;
+  /**
+   * Prix relu au moment de payer différent de celui affiché (fin ou
+   * désactivation d'une promotion) : la page affiche le nouveau produit.
+   */
+  onPricingChanged?: (product: ProductInfo) => void;
 }) {
   const apiBaseUrl = getPaymentsApiBaseUrl();
   const actionUrl = apiBaseUrl ? cmiInitUrl(apiBaseUrl) : null;
@@ -173,6 +179,7 @@ export function CheckoutForm({
   const [cgvAccepted, setCgvAccepted] = useState(false);
   const [errors, setErrors] = useState<FormErrors>({});
   const [offerNotice, setOfferNotice] = useState<string | null>(null);
+  const noticeRef = useRef<HTMLDivElement>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submittingRef = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
@@ -251,18 +258,21 @@ export function CheckoutForm({
   };
 
   /** Vérifie le code auprès du backend ; true si valide pour ce produit et cet e-mail. */
-  const verifyCode = async (): Promise<boolean> => {
-    if (!apiBaseUrl || codeCheck.state === "checking") return false;
+  const verifyCode = async (): Promise<boolean> => (await verifyCodeResult()) !== null;
+
+  /** Idem, avec le montant calculé par le backend ; null si refusé. */
+  const verifyCodeResult = async (): Promise<{ amount: number } | null> => {
+    if (!apiBaseUrl || codeCheck.state === "checking") return null;
     if (!canonicalCode) {
       setErrors((current) => ({
         ...current,
         code: code.trim() ? CODE_MESSAGES.invalid : CODE_MESSAGES.required,
       }));
-      return false;
+      return null;
     }
     if (validateCustomerEmail(email)) {
       setErrors((current) => ({ ...current, code: CODE_MESSAGES.emailFirst }));
-      return false;
+      return null;
     }
     const key = codeKey;
     setCodeCheck({ state: "checking" });
@@ -281,7 +291,7 @@ export function CheckoutForm({
         promotion: result.promotion,
       });
       clearError("code");
-      return true;
+      return { amount: result.amount_mad };
     }
     setCodeCheck({ state: "idle" });
     setErrors((current) => ({
@@ -295,7 +305,7 @@ export function CheckoutForm({
               ? CODE_MESSAGES.rateLimited
               : CODE_MESSAGES.error,
     }));
-    return false;
+    return null;
   };
 
   /**
@@ -331,19 +341,82 @@ export function CheckoutForm({
     }
   };
 
+  const releaseSubmit = () => {
+    submittingRef.current = false;
+    setIsSubmitting(false);
+  };
+
+  /** Avis bien visible (le bouton « Payer » est souvent en bas d'écran). */
+  const showNotice = (message: string) => {
+    setOfferNotice(message);
+    window.requestAnimationFrame(() => {
+      noticeRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+      noticeRef.current?.focus({ preventScroll: true });
+    });
+  };
+
+  /** Envoi natif avec le montant que le client vient de confirmer (revérifié par /cmi/init). */
+  const submitWithAmount = (amount: number) => {
+    const form = formRef.current;
+    if (!form) return;
+    const field = form.elements.namedItem("expected_amount_mad");
+    if (field instanceof HTMLInputElement) field.value = formatExpectedAmount(amount);
+    markSubmitting();
+    form.submit();
+  };
+
+  /**
+   * Juste avant la redirection vers le CMI : prix relu auprès du backend.
+   * S'il a changé depuis l'affichage (fin ou désactivation d'une promotion),
+   * rien n'est envoyé : nouveau montant affiché, nouvelle confirmation.
+   */
+  const confirmPriceThenSubmit = async (displayed: NonNullable<CheckoutProduct["pricing"]>) => {
+    submittingRef.current = true;
+    setIsSubmitting(true);
+    let fresh: ProductInfo | null = null;
+    try {
+      fresh = apiBaseUrl ? await fetchProduct(apiBaseUrl, product.slug) : null;
+    } catch {
+      fresh = null;
+    }
+    if (!fresh) {
+      releaseSubmit();
+      showNotice(PRICE_CHECK_FAILED_MESSAGE);
+      return;
+    }
+    if (pricingChanged(displayed, fresh)) {
+      releaseSubmit();
+      onPricingChanged?.(fresh);
+      showNotice(priceChangedMessage(displayed, fresh));
+      return;
+    }
+
+    // Code saisi mais pas encore vérifié : vérification (heure du serveur),
+    // puis envoi sans second clic. Jamais plus cher que le prix affiché.
+    if (codeMode !== "none" && canonicalCode && !verified) {
+      const result = await verifyCodeResult();
+      if (!result) {
+        releaseSubmit();
+        document.getElementById("payment_code")?.focus();
+        return;
+      }
+      if (result.amount > displayed.amount) {
+        releaseSubmit();
+        onPricingChanged?.(fresh);
+        showNotice(priceChangedMessage(displayed, { ...fresh, amount_mad: result.amount }));
+        return;
+      }
+      submitWithAmount(result.amount);
+      return;
+    }
+
+    submitWithAmount(verified ? verified.amount : fresh.amount_mad);
+  };
+
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     payPressedAtRef.current = null;
     if (submittingRef.current || !actionUrl || codeCheck.state === "checking") {
       event.preventDefault();
-      return;
-    }
-
-    // Promotion affichée déjà terminée (onglet resté ouvert) : ne pas
-    // envoyer un montant qui ne serait plus celui débité.
-    if (promotion && Date.now() >= new Date(promotion.ends_at).getTime()) {
-      event.preventDefault();
-      setOfferNotice(OFFER_ENDED_MESSAGE);
-      onPricingExpired?.();
       return;
     }
     setOfferNotice(null);
@@ -357,8 +430,14 @@ export function CheckoutForm({
       return;
     }
 
-    // Code saisi mais pas encore vérifié : vérification d'abord, pour que le
-    // montant affiché soit celui qui sera débité, puis envoi.
+    // Produit du catalogue : prix relu auprès du backend avant tout envoi.
+    if (product.pricing) {
+      event.preventDefault();
+      void confirmPriceThenSubmit(product.pricing);
+      return;
+    }
+
+    // Page de test (montant fixe) : code éventuel vérifié d'abord, puis envoi.
     if (codeMode !== "none" && canonicalCode && !verified) {
       event.preventDefault();
       void verifyCode().then((valid) => {
@@ -425,8 +504,10 @@ export function CheckoutForm({
       <div className="space-y-5 px-5 py-5 sm:px-6 sm:py-6">
         {offerNotice ? (
           <div
+            ref={noticeRef}
+            tabIndex={-1}
             role="alert"
-            className="flex items-start gap-2 rounded-xl border border-wl-orange/40 bg-wl-orange-tint px-3 py-2 text-sm text-wl-text"
+            className="flex items-start gap-2 rounded-xl border border-wl-orange/40 bg-wl-orange-tint px-3 py-2 text-sm text-wl-text focus:outline-none focus-visible:ring-2 focus-visible:ring-wl-orange"
           >
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-wl-orange" aria-hidden="true" />
             <p>{offerNotice}</p>
@@ -447,6 +528,9 @@ export function CheckoutForm({
         )}
 
         <input type="hidden" name="formation_slug" value={product.slug} />
+        {/* Montant confirmé par le client, rempli à l'envoi : /cmi/init refuse
+            la commande s'il ne correspond plus au prix du moment. */}
+        {product.pricing ? <input type="hidden" name="expected_amount_mad" defaultValue="" /> : null}
 
         <div>
           <Label htmlFor="customer_name" className="text-sm font-medium text-wl-text">

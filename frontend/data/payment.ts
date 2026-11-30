@@ -23,8 +23,10 @@ export const TEST_PAYMENT_PRODUCT: PaymentProduct = {
 
 /**
  * Packs de la certification BIM Foundations Professional.
- * SYNCHRO : slugs, libellés et montants identiques au seed de
+ * SYNCHRO : slugs et libellés identiques au seed de
  * backend/migrations/20261124000000_cmi_products_codes_students.sql.
+ * Aucun montant ici : les prix affichés viennent toujours de
+ * GET /api/payments/products/:slug (même source que le montant débité).
  */
 export const BIM_FOUNDATIONS_PACKS = {
   /** Page formation (frontend/data/formations.ts). */
@@ -33,14 +35,46 @@ export const BIM_FOUNDATIONS_PACKS = {
     slug: "bim-foundations-pro",
     label: "BIM Foundations Professional — Pack Professionnels",
     shortLabel: "Pack Professionnels",
-    amountMad: 8500,
   },
   student: {
     slug: "bim-foundations-etudiant",
     label: "BIM Foundations Professional — Pack Étudiants",
     shortLabel: "Pack Étudiants",
-    amountMad: 5000,
   },
+} as const;
+
+/**
+ * Contenu des cartes de la page tarifs BIM Foundations. Chaque ligne reprend
+ * la page formation (data/formations.ts, entrée "bim-foundations") ; la
+ * cohérence est vérifiée par lib/payments/__tests__/tarifs.test.ts.
+ * Rien n'est inventé : ce qui manque dans les données n'est pas affiché.
+ */
+export const BIM_FOUNDATIONS_TARIFS = {
+  pro: {
+    // profiles (extrait)
+    audience:
+      "Pour les professionnels du secteur : architectes, ingénieurs, chefs de projets, bureaux d'études…",
+  },
+  student: {
+    audience: "Pour les étudiants, sur justificatif de statut étudiant.",
+    // Même texte que la page de paiement (CheckoutForm, studentHelp).
+    note: "Le Pack Étudiants nécessite un code personnel, envoyé après validation de votre justificatif étudiant.",
+  },
+  /** Identique pour les deux packs : les données ne distinguent pas leur contenu. */
+  inclusions: [
+    // teaching « Durée » + infoBanner « Format »
+    "Formation en e-learning : 21 heures réparties sur 1 mois, à votre rythme",
+    // modules (5) et leurs descriptions
+    "Programme en 5 modules : normes ISO 19650, openBIM (IFC, BCF, bSDD), mise en place d'un projet sous BIM",
+    // teaching « Approche pédagogique » + steps (« ressources pédagogiques »)
+    "Cours interactifs, quiz et ressources pédagogiques",
+    // teaching « Approche pédagogique »
+    "Simulation d'examen",
+    // infoBanner « Lieu »
+    "Plateforme accessible en ligne 24h/24",
+    // certification + pourquoi (« préparation certifiante »)
+    "Préparation à la certification BIM Foundations – Professional de buildingSMART International",
+  ],
 } as const;
 
 /** Libellés connus, pour afficher une commande à partir de `formation_slug`. */

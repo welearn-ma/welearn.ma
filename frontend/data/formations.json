@@ -1,6 +1,35 @@
 {
   "formations": [
     {
+      "id": 1,
+      "slug": "bim-foundations",
+      "title": "BIM Foundations - Professional",
+      "type": "Certifiante",
+      "badge": "Certifiante",
+      "domain": "BIM",
+      "provider": "Welearn",
+      "issuer": "buildingSMART International",
+      "format": ["E-learning"],
+      "duration": "21h / 1 mois",
+      "level": "Professionnel",
+      "target": [
+        "Architectes",
+        "Ingénieurs",
+        "Chefs de projet",
+        "Entreprises de construction"
+      ],
+      "summary": "Maîtrisez les fondamentaux du BIM et obtenez la certification officielle buildingSMART Professional - Foundation.",
+      "objectives": [
+        "Maîtriser les fondamentaux du BIM",
+        "Comprendre l'écosystème openBIM",
+        "Se préparer et réussir la certification buildingSMART Foundation"
+      ],
+      "modules": [],
+      "accreditation": "buildingSMART Professional Certification - Foundation",
+      "contact": null,
+      "featured": true
+    },
+    {
       "id": 29,
       "slug": "masterclass-chantier-ia",
       "title": "MasterClass Le Chantier IA",
@@ -57,35 +86,6 @@
         "Digital",
         "BIM"
       ]
-    },
-    {
-      "id": 1,
-      "slug": "bim-foundations",
-      "title": "BIM Foundations - Professional",
-      "type": "Certifiante",
-      "badge": "Certifiante",
-      "domain": "BIM",
-      "provider": "Welearn",
-      "issuer": "buildingSMART International",
-      "format": ["E-learning"],
-      "duration": "21h / 1 mois",
-      "level": "Professionnel",
-      "target": [
-        "Architectes",
-        "Ingénieurs",
-        "Chefs de projet",
-        "Entreprises de construction"
-      ],
-      "summary": "Maîtrisez les fondamentaux du BIM et obtenez la certification officielle buildingSMART Professional - Foundation.",
-      "objectives": [
-        "Maîtriser les fondamentaux du BIM",
-        "Comprendre l'écosystème openBIM",
-        "Se préparer et réussir la certification buildingSMART Foundation"
-      ],
-      "modules": [],
-      "accreditation": "buildingSMART Professional Certification - Foundation",
-      "contact": null,
-      "featured": true
     },
     {
       "id": 2,
@@ -566,10 +566,7 @@
       "format": ["Présentiel"],
       "duration": "12 mois",
       "level": "Tous niveaux",
-      "target": [
-        "Jeunes diplômés Bac+2 / Bac+3",
-        "Professionnels du BTP"
-      ],
+      "target": ["Jeunes diplômés Bac+2 / Bac+3", "Professionnels du BTP"],
       "summary": "Une licence executive pour devenir un professionnel de la modélisation BIM. Donnez une nouvelle dimension à votre carrière dans le BTP.",
       "objectives": [],
       "modules": [],

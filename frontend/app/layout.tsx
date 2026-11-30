@@ -5,6 +5,7 @@ import { AnalyticsGate } from "@/components/analytics-gate";
 import { AuthGuard } from "@/components/AuthGuard";
 import { CookieConsent } from "@/components/cookie-consent";
 import { SiteChrome } from "@/components/layout/site-chrome";
+import { PROMO_HINT_SCRIPT } from "@/features/promo/promo-hint";
 import "./globals.css";
 
 const _geist = Geist({ subsets: ["latin"] });
@@ -41,7 +42,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="fr">
+    // suppressHydrationWarning : data-promo-hint est posé avant l'hydratation.
+    <html lang="fr" suppressHydrationWarning>
+      <head>
+        {/* Place du bandeau de promotion réservée avant affichage (features/promo/promo-hint.ts). */}
+        <script dangerouslySetInnerHTML={{ __html: PROMO_HINT_SCRIPT }} />
+      </head>
       <body className={`font-sans antialiased`}>
         <AuthGuard>
           <SiteChrome>{children}</SiteChrome>
