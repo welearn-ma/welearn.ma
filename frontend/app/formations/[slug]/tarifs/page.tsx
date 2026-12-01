@@ -29,6 +29,15 @@ type PageProps = {
 
 export const dynamicParams = false;
 
+/**
+ * Image d'aperçu (Open Graph / Twitter) par formation. Contient les prix :
+ * à régénérer après tout changement de prix ou promotion. Sans entrée,
+ * aucune image (jamais de repli sur le logo).
+ */
+const OG_IMAGES: Record<string, string> = {
+  "bim-foundations-professional": "/og/bim-tarifs.jpg",
+};
+
 export function generateStaticParams() {
   return [{ slug: BIM_FOUNDATIONS_PACKS.pageSlug }];
 }
@@ -44,10 +53,39 @@ export async function generateMetadata({
       robots: { index: false, follow: false },
     };
   }
+  const title = `Tarifs — ${formation.title} | Welearn`;
+  const description = `Tarifs de la ${formation.title} : ${BIM_FOUNDATIONS_PACKS.pro.shortLabel} et ${BIM_FOUNDATIONS_PACKS.student.shortLabel}, paiement en ligne sécurisé par le CMI.`;
+  const url = tarifsPath(slug);
+  const ogImage = OG_IMAGES[slug];
+  const images = ogImage
+    ? [
+        {
+          url: ogImage,
+          width: 1200,
+          height: 630,
+          alt: `Tarifs de la ${formation.title} : ${BIM_FOUNDATIONS_PACKS.pro.shortLabel} et ${BIM_FOUNDATIONS_PACKS.student.shortLabel}`,
+        },
+      ]
+    : undefined;
   return {
-    title: `Tarifs — ${formation.title} | Welearn`,
-    description: `Tarifs de la ${formation.title} : ${BIM_FOUNDATIONS_PACKS.pro.shortLabel} et ${BIM_FOUNDATIONS_PACKS.student.shortLabel}, paiement en ligne sécurisé par le CMI.`,
-    alternates: { canonical: tarifsPath(slug) },
+    title,
+    description,
+    alternates: { canonical: url },
+    openGraph: {
+      type: "website",
+      siteName: "Welearn",
+      locale: "fr_MA",
+      url,
+      title,
+      description,
+      ...(images ? { images } : {}),
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      ...(images ? { images } : {}),
+    },
   };
 }
 

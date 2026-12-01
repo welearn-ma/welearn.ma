@@ -12,6 +12,8 @@ const _geist = Geist({ subsets: ["latin"] });
 const _geistMono = Geist_Mono({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
+  // URLs absolues dans le HTML exporté (og:image, canonical…).
+  metadataBase: new URL("https://welearn.ma"),
   title: "Welearn — Formation BIM, Construction & Immobilier au Maroc",
   description:
     "Welearn est la plateforme EdTech de référence pour les professionnels du BTP et de l'immobilier. Formations certifiantes, digital learning, mastères et académies d'entreprise.",
